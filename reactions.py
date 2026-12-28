@@ -6,7 +6,8 @@ problems of a chapter appear in the order they are written here. To move one, ch
 Each problem is a dict:
   chapter          the id of its chapter.
   id, title, task  what the student sees. task must rule out other sensible answers.
-  reagents         what a chemist would put in the flask, beside the starting material.
+  reagents         what a chemist would put in the flask, beside the starting material. Leave it
+                   out for resonance, where nothing reacts.
   reactants        SMILES, one per molecule, in the order atoms are numbered.
   steps            (caption, [(from, to), ...]) for each step, in visualchem's arrow language.
   result           what to say at the end.
@@ -54,6 +55,106 @@ LDA = [(-1.866, -1), (-1, -1.5), (-1, -2.5), (-.134, -1), (.732, -1.5), (1.6, -1
 EQUIVALENT = "Right. Those atoms are equivalent, so this shows the same reaction."
 
 PROBLEMS = [
+    # Resonance: the arrows move electrons, and no atom moves
+    dict(
+        chapter="bonding", id="acetate-forms", title="Resonance in acetate", task="Move the negative charge to the other oxygen.",
+        reactants=["CC(=O)[O-]"],
+        steps=[("A lone pair makes a new π bond, and the old π bond becomes a lone pair.",
+                [("O2 lone pair", "C2-O2"), ("C2=O1 bond", "O1")])],
+        result="The two forms are equally good, so each oxygen carries half of the charge.",
+        makes=["CC(=O)[O-]"],
+    ),
+    dict(
+        chapter="bonding", id="enolate-forms", title="Resonance in an enolate", task="Move the negative charge from oxygen to carbon.",
+        reactants=["CC([O-])=C"],
+        steps=[("A lone pair on oxygen makes the C=O bond, and the C=C electrons move onto carbon.",
+                [("O1 lone pair", "C2-O1"), ("C2=C3 bond", "C3")])],
+        result="Both forms are real parts of the picture. This is why an enolate can attack through carbon.",
+        makes=["CC(=O)[CH2-]"],
+    ),
+    dict(
+        chapter="bonding", id="amide-forms", title="Resonance in an amide", task="Use the lone pair on nitrogen to make a C=N bond.",
+        reactants=["CC(=O)N"],
+        steps=[("The lone pair on nitrogen makes a π bond, and the C=O electrons move onto oxygen.",
+                [("N1 lone pair", "C2-N1"), ("C2=O1 bond", "O1")])],
+        result="The nitrogen shares its lone pair, so amides are flat and only weakly basic.",
+        makes=["CC([O-])=[NH2+]"],
+    ),
+    dict(
+        chapter="bonding", id="allyl-forms", title="Resonance in an allylic cation", task="Move the positive charge to the other end.",
+        reactants=["C=C[CH+]C"],
+        steps=[("The π electrons slide over to the positive carbon, and the charge appears at the other end.",
+                [("C1=C2 bond", "C2-C3")])],
+        result="One arrow is enough. It starts from the electrons, never from the positive charge.",
+        makes=["[CH2+]C=CC"],
+    ),
+    dict(
+        chapter="bonding", id="oxygen-helps", title="Oxygen helps a cation", task="Give the positive carbon a full octet.",
+        reactants=["C[CH+]OC"],
+        steps=[("A lone pair on oxygen fills the empty orbital on carbon.", [("O1 lone pair", "C2-O1")])],
+        result="Now every atom has a full octet, so this form contributes more, even with the positive charge on oxygen.",
+        makes=["CC=[O+]C"],
+    ),
+    dict(
+        chapter="bonding", id="enone-forms", title="Resonance in an enone", task="Put the negative charge on oxygen and the positive charge on the end carbon.",
+        reactants=["C=CC(C)=O"],
+        steps=[("The C=O electrons move onto oxygen, and the C=C electrons slide over.",
+                [("C1=C2 bond", "C2-C3"), ("C3=O1 bond", "O1")])],
+        result="The end carbon is partly positive, so some nucleophiles attack there instead of at the C=O.",
+        makes=["[CH2+]C=C(C)[O-]"],
+    ),
+    dict(
+        chapter="bonding", id="benzene-forms", title="Resonance in benzene", task="Move all three double bonds one place around the ring.",
+        reactants=["C1=CC=CC=C1"], carbons="lines",
+        steps=[("Three pairs of electrons move one place around the ring together.",
+                [("C1=C2 bond", "C2-C3"), ("C3=C4 bond", "C4-C5"), ("C5=C6 bond", "C6-C1")])],
+        result="The two forms are equal, so all six bonds in benzene have the same length.",
+        makes=["c1ccccc1"],
+    ),
+
+    # Acids and bases
+    dict(
+        chapter="acid-base", id="hcl-water", title="HCl in water", task="Move the hydrogen from HCl to water.",
+        reagents="HCl, H₂O", reactants=["O", "[H]Cl"],
+        steps=[("A lone pair on water takes the hydrogen, and the H–Cl electrons stay with chlorine.",
+                [("O1 lone pair", "H1"), ("H1-Cl1 bond", "Cl1")])],
+        result="You made hydronium and chloride. HCl is a strong acid, so almost all of it reacts.",
+        makes=["[OH3+]", "[Cl-]"],
+    ),
+    dict(
+        chapter="acid-base", id="acetic-acid-base", title="Acetic acid and hydroxide", task="Take the hydrogen from the acid.",
+        reagents="NaOH", reactants=["[OH-]", "CC(=O)O[H]"],
+        steps=[("Hydroxide takes the hydrogen, and the O–H electrons stay on oxygen.",
+                [("O1 lone pair", "H1"), ("H1-O3 bond", "O3")])],
+        result="You made acetate and water. Resonance spreads acetate’s charge over two oxygens.",
+        makes=["CC(=O)[O-]", "O"],
+    ),
+    dict(
+        chapter="acid-base", id="protonate-ketone", title="Acid wakes up a ketone", task="Add a hydrogen to the C=O, then show why its carbon is so reactive.",
+        reagents="H₃O⁺", reactants=["CC(C)=O", "[H][OH2+]"],
+        ask=["Give the ketone’s oxygen a hydrogen.", "Draw the resonance form with the positive charge on carbon."],
+        steps=[("The oxygen of the ketone takes a hydrogen.", [("O1 lone pair", "H1"), ("H1-O2 bond", "O2")]),
+               ("The π electrons move onto oxygen, which leaves the positive charge on carbon.", [("C2=O1 bond", "O1")])],
+        result="The carbon is now much more positive, so even weak nucleophiles such as water and alcohols can attack it.",
+        makes=["C[C+](C)O", "O"],
+    ),
+    dict(
+        chapter="acid-base", id="ammonia-bf3", title="A Lewis acid and a Lewis base", task="Join ammonia to boron trifluoride.",
+        reagents="NH₃, BF₃", reactants=["N", "FB(F)F"],
+        steps=[("Nitrogen gives its lone pair to boron’s empty orbital.", [("N1 lone pair", "B1")])],
+        result="Both atoms now have full octets. No hydrogen moved, so this is an acid–base reaction only in the Lewis sense.",
+        makes=["[NH3+][B-](F)(F)F"],
+    ),
+    dict(
+        chapter="acid-base", id="make-enolate", title="Make a stable enolate", task="Take a hydrogen from between the two C=O groups, and put the charge on oxygen.",
+        reagents="NaOEt", reactants=["CC[O-]", "CC(=O)C([H])C(C)=O"], carbons="lines",
+        steps=[("Ethoxide takes the hydrogen, and its electrons flow through to oxygen.",
+                [("O1 lone pair", "H1"), ("H1-C5 bond", "C4-C5"), ("C4=O2 bond", "O2")])],
+        also=[(1, "Right. You drew the form with the charge on carbon. This shows the better form, with the charge on oxygen.",
+               [("O1 lone pair", "H1"), ("H1-C5 bond", "C5")])],
+        result="You made an enolate. Two C=O groups share the charge, so the pKa is only about 9.",
+        makes=["CC(=O)C=C(C)[O-]", "CCO"],
+    ),
     dict(
         chapter="substitution", id="sn2", title="SN2 substitution", task="Swap bromide for hydroxide.",
         reagents="NaOH", reactants=["[OH-]", "CBr"], show_h="C1",

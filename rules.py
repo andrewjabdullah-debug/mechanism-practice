@@ -21,6 +21,10 @@ RULES = {
     "dehydrate": "[CX4;!H0:1][C:2][OH]>>[C:1]=[C:2]",
     # Taking a proton
     "alkoxide": "[C:1][OH:2]>>[C:1][O-:2]",
+    "phenoxide": "[c:1][OH:2]>>[c:1][O-:2]",
+    "carboxylate": "[C:1](=[O:2])[OH:3]>>[C:1](=[O:2])[O-:3]",
+    "add H to carboxylate": "[C:1](=[O:2])[O-:3]>>[C:1](=[O:2])[OH+0:3]",
+    "add H to Grignard": "[CH2:1][Mg]Br>>[CH3:1]",
     "acetylide": "[CH:1]#[C:2]>>[C-:1]#[C:2]",
     "kinetic enolate": "[CH2,CH3:1][C:2]([#6:4])=[O:3]>>[C:1]=[C:2]([#6:4])[O-:3]",
     # Alcohols

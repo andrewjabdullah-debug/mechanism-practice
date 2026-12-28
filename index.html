@@ -80,6 +80,7 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 #choices.drawn{grid-template-columns:repeat(2,minmax(0,1fr))}
 #choices button{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:54px;padding:12px 16px;border-radius:14px;background:var(--panel);border:2px solid #2E3644;text-align:left}
 #choices.drawn button{align-items:center;padding:8px}
+#choices.wide{grid-template-columns:minmax(0,1fr)}
 @media (hover:hover){#choices button:not(:disabled):hover{background:#222936}}
 #choices button:disabled{cursor:default;color:var(--ink)}
 #choices .no{border-color:var(--wrong);border-style:dashed}
@@ -141,6 +142,9 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 #tellme{display:block;background:none;color:var(--quiet);min-height:44px;padding:0;margin-top:8px}
 #namer .big{margin-top:18px}
 #choices button{white-space:pre-line}
+.side{display:flex;align-items:center;justify-content:center;gap:10px}
+.side span{font-size:22px;color:var(--quiet);width:14px;text-align:center}
+.scheme .both{flex:none}
 </style></head><body>
 <main id="home">
 <h1>Mechanism practice</h1>
@@ -195,7 +199,7 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <p id="because" aria-live="polite"></p>
 <button id="onward" hidden></button>
 </main>
-<script src="puzzles.js?v=48fce703"></script>
+<script src="puzzles.js?v=70263986"></script>
 <script>
 {
 // ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
@@ -229,6 +233,7 @@ function view(p,W,H,all=true){                                 // room for every
     for(const [a,g] of Object.values(s.pairs)) if(all||!waiting(p,a,0)) grow(pairPoint(p,a,g,s.at),.1);
     for(const a in s.charges) if(all||!waiting(p,a,0)) grow(add(s.at[a],unit(s.charges[a][1]),chargeReach(p,a)),.16);
   }
+  if(p.mark!=null) grow(p.start.at[p.mark],.7);
   if(all) for(const s of p.steps) for(const f of s.path) for(const q of f) grow(q,.2);
   const wide=(W-20)/(b[2]-b[0]),high=(H-16)/(b[3]-b[1]);
   return {W,H,S0x:wide,S0y:high,S:Math.min(wide,high,all?130:52),mid:[(b[0]+b[2])/2,(b[1]+b[3])/2]};
@@ -521,10 +526,11 @@ function check(){
   const step=P.steps[stepNo];let best=null;
   for(const answer of [step,...step.alts]){
     const good=arrows.filter(a=>answer.arrows.some(w=>accepted(w).includes(key(a))));
-    if(!best||good.length>best.good.length) best={answer,good};
+    const short=answer.arrows.length-good.length;                // arrows still missing
+    if(!best||good.length>best.good.length||good.length===best.good.length&&!short&&best.short) best={answer,good,short};
   }
   arrows.forEach(a=>a.wrong=!best.good.includes(a));
-  const bad=arrows.length-best.good.length,left=step.arrows.length-best.good.length;
+  const bad=arrows.length-best.good.length,left=best.short;
   if(bad) tell(bad>1?'The dashed arrows aren’t right. Draw new ones.':'The dashed arrow isn’t right. Draw a new one.','off');
   else if(left) tell(`Right so far. It needs ${left>1?left+' more arrows':'one more arrow'}.`);
   else{
@@ -581,18 +587,24 @@ function stills(mols,W,H,most=34){
   const views=mols.map(m=>view(m,W,H,false)),S=Math.min(most,...views.map(v=>v.S));
   return {S,html:mols.map((m,i)=>{const w=Math.ceil((W-20)/views[i].S0x*S+20),h=Math.ceil((H-16)/views[i].S0y*S+16);
     V={W:w,H:h,S,mid:views[i].mid};
-    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Structure ${i+1}">${molecules(m,m.start,null,0)}</svg>`})};
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Structure ${i+1}">${m.mark==null?'':ring(m)}${molecules(m,m.start,null,0)}</svg>`})};
 }
+// A circle around the atom that a question asks about.
+function ring(m){const [x,y]=at(m.start.at[m.mark]),[dx,dy]=m.start.side[m.mark]||[0,0],r=m.start.charges[m.mark]?.66:.4;
+  return `<ellipse cx="${n1(x+.17*dx*V.S)}" cy="${n1(y-.2*dy*V.S)}" rx="${n1((r+.12*Math.abs(dx))*V.S)}" ry="${n1((r+.2*Math.abs(dy))*V.S)}" fill="#FFD24A" fill-opacity=".18" stroke="#FFD24A" stroke-width="2"/>`}
+const BOTH='<svg class="both" width="54" height="22" viewBox="0 0 54 22" role="img" aria-label="in equilibrium with"><path d="M3 8H51L42 2M51 14H3L12 20" fill="none" stroke="#F2F4F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // The reaction above the choices: start, arrow with reagents, product. It turns upright if that is bigger.
 function scheme(q,W,H){
-  const mols=[...q.show,...(q.to&&q.to!=='?'?[q.to]:[])];
+  const sides=[q.show,Array.isArray(q.to)?q.to:[]],mols=sides.flat();
   if(!mols.length) return {html:'',tall:false};
-  const lines=(q.over||'').split('  '),flow=q.over?Math.max(74,Math.min(150,Math.max(...lines.map(t=>t.length))*8+12)):0,room=W-flow-(q.over?20:0)-(q.to==='?'?80:0)-20*mols.length;
-  const wide=mols.reduce((t,m)=>{const v=view(m,W,H,false);return t+(W-20)/v.S0x},0);
-  let d=stills(mols,W,H,Math.min(34,room/wide)),tall=false;
-  if(q.over&&d.S<22&&H>140){const t=stills(mols,W,H);if(t.S>d.S*1.15){d=t;tall=true}}
-  const over=q.over?`<div class="flow">${lines.join('<br>')}</div>`:'';
-  return {tall,html:d.html.slice(0,q.show.length).join('')+over+(q.to==='?'?'<div class="unknown">?</div>':d.html.slice(q.show.length).join(''))};
+  const lines=(q.over||'').split('  '),both=q.over==='⇌',flow=both?54:q.over?Math.max(74,Math.min(150,Math.max(...lines.map(t=>t.length))*8+12)):0;
+  const wide=list=>list.reduce((t,m)=>t+(W-20)/view(m,W,H,false).S0x,0),gaps=list=>20*list.length+34*Math.max(list.length-1,0);
+  const room=W-flow-(q.over?20:0)-(q.to==='?'?80:0)-gaps(sides[0])-gaps(sides[1]);
+  let d=stills(mols,W,H,Math.min(34,room/wide(mols))),tall=false;
+  if(q.over&&d.S<22&&H>140){const t=stills(mols,W,H,Math.min(34,...sides.filter(l=>l.length).map(l=>(W-gaps(l))/wide(l))));if(t.S>d.S*1.15){d=t;tall=true}}
+  const side=html=>html.length>1?`<div class="side">${html.join('<span>+</span>')}</div>`:html.join('');
+  const over=both?BOTH:q.over?`<div class="flow">${lines.join('<br>')}</div>`:'',n=q.show.length;
+  return {tall,html:side(d.html.slice(0,n))+over+(q.to==='?'?'<div class="unknown">?</div>':side(d.html.slice(n)))};
 }
 function shuffled(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function pose(){
@@ -601,8 +613,9 @@ function pose(){
   $('ask').textContent=q.ask;
   const f=scheme(q,W,170);$('scheme').innerHTML=f.html;$('scheme').className=f.tall?'scheme tall':'scheme';$('scheme').hidden=!f.html;
   const list=q.fixed?q.choices:shuffled(q.choices),drawn=!!list[0].mol,box=$('choices');
-  const pics=drawn?stills(list.map(c=>c.mol),(W-10)/2-20,130).html:[];
-  box.className=drawn?'drawn':'';box.replaceChildren(...list.map((c,i)=>{
+  let pics=drawn?stills(list.map(c=>c.mol),(W-10)/2-20,130):{html:[]};
+  const wide=drawn&&pics.S<21;if(wide) pics=stills(list.map(c=>c.mol),W-20,120,28);   // too small side by side
+  pics=pics.html;box.className=drawn?wide?'drawn wide':'drawn':'';box.replaceChildren(...list.map((c,i)=>{
     const b=document.createElement('button');
     if(drawn) b.innerHTML=pics[i];else b.textContent=c.text.replaceAll('  ','\n');
     b.addEventListener('click',()=>answer(b,c));return b}));
@@ -626,6 +639,7 @@ let doneList=[];try{doneList=JSON.parse(localStorage.getItem('mechanisms-done'))
 function remember(id){if(!doneList.includes(id))doneList.push(id);try{localStorage.setItem('mechanisms-done',JSON.stringify(doneList))}catch{}}
 // The kinds of problem a chapter can hold, in the order they are shown. Kinds with no problems are left out.
 const KINDS={concept:'Concepts',reagent:'Pick the reagent',product:'Pick the product',mechanism:'Mechanisms',synthesis:'Synthesis'};
+const heading=(c,k)=>c.id==='bonding'&&k==='mechanism'?'Resonance arrows':KINDS[k];
 // The Synthesis section also lists the short routes that belong to a chapter.
 const belongs=(p,id)=>p.chapter===id||id==='short-routes'&&p.kind==='synthesis'&&p.parts.length<3;
 const inside=id=>Object.keys(KINDS).flatMap(k=>PUZZLES.filter(p=>belongs(p,id)&&p.kind===k)), solvedIn=list=>list.filter(p=>doneList.includes(p.id)).length;
@@ -664,10 +678,10 @@ function chapter(c){
     if(p.kind!=='mechanism'){const q=p.parts[0],f=p.kind==='concept'?'':scheme({...q,to:q.to==='?'?null:q.to},280,120).html;
       return `<a href="#${p.id}" class="${f?'':'plain'}">${f?`<div class="scheme" aria-hidden="true">${f}</div>`:''}<h3>${p.title}</h3><p>${p.parts.length>1?plural(p.parts.length,p.kind==='synthesis'?'step':'question'):q.ask}</p>${solved(p)}</a>`}
     V=view(p,300,150,false);
-    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p><p class="flask">${p.reagents}</p>${solved(p)}</a>`};
+    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p>${p.reagents?`<p class="flask">${p.reagents}</p>`:''}${solved(p)}</a>`};
   $('name').textContent=(number(c)?number(c)+'. ':'')+c.title;$('about').textContent=c.about;
   const kinds=Object.keys(KINDS).filter(k=>inside(c.id).some(p=>p.kind===k));
-  $('list').innerHTML=kinds.map(k=>`<section>${number(c)?`<h2>${KINDS[k]}</h2>`:''}${inside(c.id).filter(p=>p.kind===k).map(card).join('')}</section>`).join('');
+  $('list').innerHTML=kinds.map(k=>`<section>${number(c)?`<h2>${heading(c,k)}</h2>`:''}${inside(c.id).filter(p=>p.kind===k).map(card).join('')}</section>`).join('');
 }
 
 // ---- Shuffle ----
@@ -765,7 +779,7 @@ function show(){
   if(!p){visited=null;setDeck(null);only('home');contents();return}
   if(p.kind!=='mechanism'){only('quiz');Q=p;part=0;$('topic').textContent=p.title;$('leave').textContent=backWords(p);pose();return}
   only('puzzle');
-  P=p;$('title').textContent=p.title;$('task').textContent=p.task;$('flask').textContent='Reagents: '+p.reagents;svg.setAttribute('aria-label',p.title+': '+p.task);
+  P=p;$('title').textContent=p.title;$('task').textContent=p.task;$('flask').textContent=p.reagents?'Reagents: '+p.reagents:'';svg.setAttribute('aria-label',p.title+': '+p.task);
   $('back').textContent=backWords(p);
   $('next').textContent=onwardWords(p);
   restart();fit();

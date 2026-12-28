@@ -6,8 +6,8 @@ arrows are right, the reaction plays. It runs in any modern browser, with nothin
 **[Open the site](https://andrewjabdullah-debug.github.io/mechanism-practice/)**
 
 It follows the chapters of a two-semester organic chemistry course. Each chapter can hold five kinds of
-problem: concepts, pick the reagent, pick the product, mechanisms, and synthesis. There are 66 problems
-so far. Substitution (SN1 and SN2) and elimination (E1 and E2) have all five kinds.
+problem: concepts, pick the reagent, pick the product, mechanisms, and synthesis. There are 106 problems
+so far. The fullest chapters are Structure and bonding, Acids and bases, Substitution, and Elimination.
 
 - **Shuffle** gives random problems from the chapters and types you pick.
 - **Synthesis** has routes of up to four steps that combine several chapters.
@@ -26,8 +26,10 @@ For multiple-choice problems, the export
 
 - works out the product with visualchem wherever a mechanism can prove it, including R, S, E and Z,
 - checks every R, S, E, Z, cis and trans named in the text against the structure,
-- reads every finished drawing back into a structure and compares the two, and
-- makes sure exactly one choice is marked right.
+- reads every finished drawing back into a structure and compares the two,
+- makes sure exactly one choice is marked right, and
+- calculates or looks up the answer wherever it can (`facts.py`): lone pairs, formal charge, hybridization,
+  formulas, resonance forms, isomers, conjugate acids and bases, pKa and boiling points.
 
 For the Learn section and the synthesis routes, the export
 
@@ -45,7 +47,7 @@ Found a mistake? Please [open an issue](https://github.com/andrewjabdullah-debug
 
 - `index.html` is the whole site: the drawing, the checking and the animation.
 - `reactions.py` lists the chapters and the mechanisms in them.
-- `questions.py` lists the multiple-choice problems. 
+- `basics.py` and `questions.py` list the multiple-choice problems. `basics.py` has the first two chapters.
 - `synthesis.py` lists the synthesis routes, and `rules.py` says what each reagent does.
 - `learn.py` holds the reagents guide and the molecules to name.
 - `export_puzzles.py` checks the problems and writes `puzzles.js`:
