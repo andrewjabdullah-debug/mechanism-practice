@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mechanism practice</title>
+<meta name="description" content="Practice organic chemistry mechanisms by drawing the arrows with your finger. Free, with nothing to install.">
+<meta property="og:title" content="Mechanism practice">
+<meta property="og:description" content="Draw the arrows. When they’re right, watch the reaction happen.">
+<meta name="theme-color" content="#11151C">
+<meta name="apple-mobile-web-app-title" content="Mechanisms">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#11151C;--ink:#F2F4F8;--quiet:#AEB7C6;--arrow:#FFD24A;--pair:#8FD3FF;--wrong:#FF8AC2;--panel:#1B212B}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,"Helvetica Neue",Arial,sans-serif;overscroll-behavior:none}
+svg text{font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:500}
+h1,h2,p{margin:0;text-wrap:balance}
+button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--pair);outline-offset:2px}
+#home{height:100%;overflow-y:auto;padding:32px 16px 40px}
+#home>*{max-width:1000px;margin-inline:auto}
+#home h1{font-size:34px;line-height:1.1;font-weight:600}
+#home>p{color:var(--quiet);margin-top:8px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:24px}
+#list a{display:block;background:var(--panel);border-radius:18px;padding:0 18px 16px;color:inherit;text-decoration:none}
+#list a:hover{background:#222936}
+#list svg{display:block;width:100%;height:150px}
+#list h2{font-size:19px;font-weight:600}
+#list p{color:var(--quiet);font-size:15px}
+#list b{color:var(--arrow);font-weight:500}
+#puzzle{height:100%;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+header{padding:4px 20px 0;text-align:center}
+header h1{font-size:26px;line-height:1.15;font-weight:600;margin-bottom:4px}
+header p{color:var(--quiet)}
+#back{align-self:flex-start;background:none;color:var(--quiet);min-height:44px;padding:0 16px;font-size:16px}
+#say{min-height:62px;padding:12px 20px 0;text-align:center;font-weight:500}
+#say.live{color:var(--arrow)}
+#say.off{color:var(--wrong)}
+#stage{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:pointer}
+footer{display:flex;gap:10px;width:100%;max-width:520px;margin:0 auto;padding:8px 16px 20px}
+footer button{flex:1;min-height:52px;border-radius:14px;background:#262D39;padding:0 6px}
+footer .go{flex:1.5;background:var(--arrow);color:#1b1500;font-weight:600}
+footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
+</style></head><body>
+<main id="home">
+<h1>Mechanism practice</h1>
+<p>Draw the arrows. When they’re right, watch the reaction happen.</p>
+<div id="list"></div>
+</main>
+<main id="puzzle" hidden>
+<button id="back">‹ All puzzles</button>
+<header><h1 id="title"></h1><p id="task"></p></header>
+<p id="say" aria-live="polite"></p>
+<svg id="stage" role="img"></svg>
+<footer>
+<button id="undo">Undo</button><button id="clear">Clear</button><button id="check" class="go">Check</button>
+<button id="again" hidden>Start over</button><button id="replay" hidden>Replay</button><button id="next" class="go" hidden>Next puzzle</button>
+</footer>
+</main>
+<script src="puzzles.js"></script>
+<script>
+{
+// ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
+const $=id=>document.getElementById(id), svg=$('stage'), say=$('say');
+const add=(p,q,k=1)=>[p[0]+q[0]*k,p[1]+q[1]*k], sub=(p,q)=>[p[0]-q[0],p[1]-q[1]];
+const mix=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+const len=p=>Math.hypot(p[0],p[1]), dist=(p,q)=>len(sub(p,q)), unit=a=>[Math.cos(a),Math.sin(a)];
+const angleOf=p=>Math.atan2(p[1],p[0]), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const clamp=t=>Math.min(Math.max(t,0),1);
+const sig=x=>1/(1+Math.exp(-x)), lo=sig(-5);
+const smooth=t=>clamp((sig(10*(t-.5))-lo)/(1-2*lo));
+const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+function toSegment(p,a,b){const d=sub(b,a),k=clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/(d[0]**2+d[1]**2||1));return dist(p,add(a,d,k))}
+const orders=n=>n.length<2?[n]:n.flatMap((x,i)=>orders([...n.slice(0,i),...n.slice(i+1)]).map(r=>[x,...r]));
+
+const INK='#F2F4F8', LABEL=.27;
+const COLOR={O:'#FF6B63',N:'#7AA2FF',F:'#7EE0A3',Cl:'#6FDB7C',Br:'#F0915A',I:'#C58BFF',S:'#FFE066',P:'#FFB057'};
+const WIDE={O:.35,C:.33,H:.335,Br:.47,Cl:.45,N:.35};           // letter widths in bond lengths
+
+// ---- The puzzle on screen ----
+let P=PUZZLES[0], stepNo=0, now=P.start;                       // now = atoms, bonds and pairs before this step
+let V={W:390,H:480,S:86,mid:[0,0]};
+const at=p=>[V.W/2+(p[0]-V.mid[0])*V.S,V.H/2-(p[1]-V.mid[1])*V.S];
+const from=(x,y)=>[(x-V.W/2)/V.S+V.mid[0],(V.H/2-y)/V.S+V.mid[1]];
+const pt=p=>{const q=at(p);return q[0].toFixed(1)+','+q[1].toFixed(1)};
+const states=p=>[p.start,...p.steps.map(s=>s.end)];
+function view(p,W,H,all=true){                                 // room for every moment of the puzzle
+  const b=[9,9,-9,-9],grow=(q,r)=>{b[0]=Math.min(b[0],q[0]-r);b[1]=Math.min(b[1],q[1]-r);b[2]=Math.max(b[2],q[0]+r);b[3]=Math.max(b[3],q[1]+r)};
+  for(const s of all?states(p):[p.start]){
+    s.at.forEach((q,i)=>{grow(q,p.atoms[i].label?.22:.06);if(s.side[i])grow(add(q,s.side[i],p.atoms[i].beside[1]?.62:.46),.1)});
+    for(const [a,g] of Object.values(s.pairs)) grow(pairPoint(p,a,g,s.at),.1);
+    for(const a in s.charges) grow(add(s.at[a],unit(s.charges[a][1]),chargeReach(p,a)),.16);
+  }
+  return {W,H,S:Math.min((W-20)/(b[2]-b[0]),(H-16)/(b[3]-b[1]),all?130:52),mid:[(b[0]+b[2])/2,(b[1]+b[3])/2]};
+}
+const pairPoint=(p,a,angle,where)=>add(where[a],unit(angle),.4+.1*(p.atoms[a].s.length-1)*Math.abs(Math.cos(angle)));
+const chargeReach=(p,a)=>(p.atoms[a].label?.46:.32)+.06*(p.atoms[a].s.length-1);
+
+// ---- Drawing a moment, t of the way through a step, the way visualchem does ----
+const n1=v=>v.toFixed(1);
+function line(p,q,o=1,w=.052){const a=at(p),b=at(q);return `<line x1="${n1(a[0])}" y1="${n1(a[1])}" x2="${n1(b[0])}" y2="${n1(b[1])}" stroke="${INK}" stroke-width="${n1(w*V.S)}" stroke-linecap="round" opacity="${o.toFixed(3)}"/>`}
+function bond(p,a,b,order,crowd,wedge,where,z){
+  const d=sub(where[b],where[a]),L=len(d),w=[d[0]/L,d[1]/L],n=[-w[1],w[0]];
+  const la=p.atoms[a].label,lb=p.atoms[b].label,cut=l=>l?LABEL+(l.length-1)*.04:0;
+  if(order<=.01||cut(la)+cut(lb)>=L-.05) return '';
+  const s=add(where[a],w,cut(la)),e=add(where[b],w,-cut(lb));
+  if(order<.99){let o='';const m=Math.max(Math.floor(dist(s,e)/.16),2);
+    for(let i=0;i<m;i++)o+=line(mix(s,e,(i+.2)/m),mix(s,e,(i+.8)/m),Math.min(1,order*1.6)).replace('round','butt');return o}
+  if(!wedge){const off=Math.abs(z[b])>Math.abs(z[a])?b:a;wedge=[off,z[off]]}
+  const [broad,depth]=wedge;
+  if(Math.abs(depth)>.1&&order<1.01){
+    const [tip,wide]=broad===b?[s,e]:[e,s],half=.1*Math.min(Math.abs(depth),1)+.02;
+    if(depth>0) return `<polygon points="${pt(tip)} ${pt(add(wide,n,half))} ${pt(add(wide,n,-half))}" fill="${INK}"/>`;
+    let o='';for(let i=1;i<7;i++){const m=mix(tip,wide,i/6);o+=line(add(m,n,half*i/6),add(m,n,-half*i/6),1,.036).replace('round','butt')}return o}
+  let o=line(s,e);const inset=la||lb?0:.12;
+  if(order>1.01) o+=line(add(add(s,n,.15*crowd),w,inset),add(add(e,n,.15*crowd),w,-inset),Math.min(order-1,1));
+  return o;
+}
+function dots(p,angle,o=1,big=1){const n=unit(angle+Math.PI/2);
+  return [-1,1].map(k=>{const q=at(add(p,n,.075*k*big));return `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="${n1(.042*V.S*big)}" fill="#8FD3FF" opacity="${o.toFixed(3)}"/>`}).join('')}
+function charge(value,p,o){const q=at(p),r=.07;
+  return `<g opacity="${o.toFixed(3)}"><circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="${n1(.13*V.S)}" fill="none" stroke="${INK}" stroke-width="${n1(.017*V.S)}"/>${line(add(p,[-r,0]),add(p,[r,0]),1,.022)}${value>0?line(add(p,[0,-r]),add(p,[0,r]),1,.022):''}</g>`}
+function letter(html,p,color,anchor='middle',o=1){const q=at(p);return `<text x="${n1(q[0])}" y="${n1(q[1]+.165*V.S)}" font-size="${n1(.454*V.S)}" fill="${color}" text-anchor="${anchor}" opacity="${o.toFixed(3)}">${html}</text>`}
+function attached(p,i,side,where,o){
+  const [big,small]=p.atoms[i].beside,gap=WIDE[p.atoms[i].s]/2+.02;
+  const html=big+(small?`<tspan font-size="${n1(.28*V.S)}" dy="${n1(.09*V.S)}">${small}</tspan>`:'');
+  const spot=side[0]?add(where[i],[side[0]*gap,0]):add(where[i],[0,side[1]*.445]);
+  return letter(html,spot,COLOR[p.atoms[i].s]||INK,side[0]<0?'end':side[0]>0?'start':'middle',o);
+}
+function around(c,p,q,t){const u=sub(p,c),v=sub(q,c),a=angleOf(u),w=wrap(angleOf(v)-a);return add(c,unit(a+w*t),len(u)+(len(v)-len(u))*t)}
+function place(step,t){const x=smooth(t)*(step.path.length-1),i=Math.min(Math.floor(x),step.path.length-2);return step.path[i].map((p,k)=>mix(p,step.path[i+1][k],x-i))}
+
+function molecules(p,old,step,t,plan,grab){
+  const next=t>0?step.end:old, where=t>0?place(step,t):old.at, flow=ramp(t,.1,.75);let s='';
+  const z=old.at.map((q,i)=>q[2]+(next.at[i][2]-q[2])*smooth(t));
+  const wedgeOf=(a,b)=>{for(const [x,y] of [[a,b],[b,a]]){const k=x+'-'+y;if(k in old.wedges||k in next.wedges){const u=old.wedges[k]||0;return [y,u+((next.wedges[k]||0)-u)*smooth(t)]}}return null};
+  for(const k of new Set([...Object.keys(old.bonds),...Object.keys(next.bonds)])){
+    const u=old.bonds[k]||[0,1],v=next.bonds[k]||[0,1],[a,b]=k.split('-').map(Number);
+    s+=bond(p,a,b,u[0]+(v[0]-u[0])*flow,(u[0]>=v[0]?u:v)[1],wedgeOf(a,b),where,z);
+  }
+  p.atoms.forEach((a,i)=>{
+    if(!a.label) return;
+    s+=letter(a.label,where[i],COLOR[a.s]||INK);
+    const u=old.side[i],v=next.side[i];
+    if(!u) return;
+    if(u+''===v+'') s+=attached(p,i,u,where,1);
+    else{const o1=1-ramp(t,.3,.5),o2=ramp(t,.5,.7);if(o1>.01)s+=attached(p,i,u,where,o1);if(o2>.01)s+=attached(p,i,v,where,o2)}
+  });
+  for(const id in old.pairs){
+    const [a,g]=old.pairs[id],big=grab&&grab.kind==='pair'&&grab.id===id?1.35:1;
+    if(t>0&&plan.leaves[id]){
+      const [d,e]=plan.leaves[id],q=around(where[d],pairPoint(p,a,g,where),mix(where[d],where[e],.5),flow);
+      s+=dots(q,angleOf(sub(q,where[d])),1-ramp(t,.5,.75));
+    }else{const h=t>0?g+wrap(plan.angle[id]-g)*smooth(t):g;s+=dots(pairPoint(p,a,h,where),h,1,big)}
+  }
+  if(t>0) for(const w of step.arrows){
+    const [a,b]=w.source;
+    if(b===undefined) continue;
+    const middle=mix(where[a],where[b],.5);
+    if(w.target.length===1){const g=next.pairs[w.pair][1],h=w.target[0];
+      s+=dots(around(where[h],middle,pairPoint(p,h,g,where),flow),g,ramp(t,.1,.3))}
+    else if(flow>.02&&flow<.98){const m=mix(where[w.target[0]],where[w.target[1]],.5);
+      s+=dots(mix(middle,m,flow),angleOf(sub(m,middle)),Math.min(1,4*flow,4*(1-flow)))}
+  }
+  p.atoms.forEach((_,i)=>{
+    const u=old.charges[i],v=next.charges[i];if(!u&&!v) return;
+    const g=u&&v?u[1]+wrap(v[1]-u[1])*smooth(t):(u||v)[1],spot=add(where[i],unit(g),chargeReach(p,i));
+    if(u&&v&&u[0]===v[0]){s+=charge(u[0],spot,1);return}
+    const o1=1-ramp(t,.2,.5),o2=ramp(t,.5,.85);
+    if(u&&o1>.01) s+=charge(u[0],spot,o1);
+    if(v&&o2>.01) s+=charge(v[0],spot,o2);
+  });
+  return s;
+}
+// Any lone pair on the right atom is as good as another, so the one you picked is the one that moves.
+function planFor(old,step,drawn){
+  const leaves={},angle={},gone=new Set();
+  for(const w of step.arrows) if(w.source.length===1){
+    const mine=drawn.find(d=>d.from.kind==='pair'&&old.pairs[d.from.id][0]===w.source[0]);
+    leaves[mine?mine.from.id:w.pair]=w.bond;gone.add(String(w.pair));
+  }
+  const atoms=new Set(Object.values(old.pairs).map(q=>q[0]));
+  for(const a of atoms){
+    const stay=Object.keys(old.pairs).filter(id=>old.pairs[id][0]===a&&!leaves[id]);
+    const spots=Object.keys(old.pairs).filter(id=>old.pairs[id][0]===a&&!gone.has(id)).map(id=>step.end.pairs[id][1]);
+    let best=null,cost=1e9;
+    for(const o of orders(spots)){const c=o.reduce((x,g,i)=>x+wrap(g-old.pairs[stay[i]][1])**2,0);if(c<cost){cost=c;best=o}}
+    stay.forEach((id,i)=>angle[id]=best[i]);
+  }
+  return {leaves,angle};
+}
+
+// ---- Things you can touch ----
+const ends=k=>{const [a,b]=k.split('-').map(Number),p=now.at[a],q=now.at[b],d=sub(q,p),L=len(d);
+  return [add(p,d,(P.atoms[a].label?LABEL:.1)/L),add(q,d,-(P.atoms[b].label?LABEL:.1)/L)]};
+const mid=k=>{const [a,b]=k.split('-');return mix(now.at[a],now.at[b],.5)};
+const same=(a,b)=>!!a&&!!b&&a.kind===b.kind&&a.id===b.id;
+const owner=s=>now.pairs[s.id][0];
+const sourcePoint=s=>s.kind==='pair'?pairPoint(P,...now.pairs[s.id],now.at):mid(s.id);
+const targetPoint=t=>t.kind==='atom'?now.at[t.id]:mid(t.id);
+function atomName(i){const a=P.atoms[i],[h,k]=a.label&&a.beside||['',''];const sub2={2:'₂',3:'₃'}[k]||'';
+  return a.s==='C'?'C'+h+sub2:h&&a.s==='O'?'OH':a.s}
+const nameBond=k=>{const first=i=>({C:0,H:2}[P.atoms[i].s]??1),[a,b]=k.split('-').sort((x,y)=>first(x)-first(y));return P.atoms[a].s+({1:'–',2:'=',3:'≡'}[now.bonds[k][0]])+P.atoms[b].s+' bond'};
+const nameFrom=s=>s.kind==='pair'?P.atoms[owner(s)].s+' lone pair':nameBond(s.id);
+const nameTo=t=>t.kind==='atom'?atomName(t.id):nameBond(t.id);
+
+// The finger always means the nearest sensible thing.
+function findSource(p){
+  let on=-1;                                                    // touching a letter counts as its lone pairs
+  now.at.forEach((q,i)=>{if(P.atoms[i].label&&toSegment(p,q,now.side[i]?add(q,now.side[i],.4):q)<(now.side[i]?.24:.2))on=i});
+  let best=null,near=.8;
+  for(const id in now.pairs){const [a,g]=now.pairs[id],d=dist(p,pairPoint(P,a,g,now.at))-(a===on?1:0);if(d<near-1e-6){near=d;best={kind:'pair',id}}}
+  if(near<0) return best;
+  if(on>=0) return {kind:'none'};
+  for(const id in now.bonds){const d=toSegment(p,...ends(id));if(d<near){near=d;best={kind:'bond',id}}}
+  return best;
+}
+function findTarget(p,src,held){
+  let best=null,near=.95;
+  const look=(t,d)=>{if(same(t,held)) d-=.14;if(d<near){near=d;best=t}};   // hold on, so it never flickers
+  now.at.forEach((q,i)=>{if(!(src.kind==='pair'&&owner(src)===i)) look({kind:'atom',id:i},dist(p,q))});
+  for(const id in now.bonds) if(!(src.kind==='bond'&&src.id===id)) look({kind:'bond',id},dist(p,mid(id))/.75);   // only near its middle
+  return best;
+}
+
+// ---- Arrow shape: four control points of one curve ----
+function curve(src,to,side,rise=1){
+  const loose=Array.isArray(to),base=sourcePoint(src);let end=loose?to:targetPoint(to);
+  const d=sub(end,base),L=Math.max(len(d),1e-6),way=[d[0]/L,d[1]/L],n=[-way[1]*side,way[0]*side];
+  let off=.1;
+  if(src.kind==='bond'){const [o,c]=now.bonds[src.id],[a,b]=src.id.split('-'),v=sub(now.at[b],now.at[a]);if(o>1&&(-v[1]*n[0]+v[0]*n[1])*c>.3)off=.23}
+  const start=add(src.kind==='pair'?add(base,unit(now.pairs[src.id][1]),.06):base,n,off);
+  const short=L<.9,h=(short?Math.min(.6,Math.max(L*1.2,.42)):Math.max(.3*L,.4))*rise;
+  const lift=add(add(start,way,(short?-.05:.15)*L),n,h),fall=add(add(end,way,-(short?.45:.22)*L),n,h);
+  if(!loose){const r=to.kind==='atom'?(P.atoms[to.id].label?.33+.04*(P.atoms[to.id].s.length-1):.12):now.bonds[to.id][0]>1?.24:.12,e=sub(fall,end);end=add(end,e,r/len(e))}
+  return [start,lift,fall,end];
+}
+const onCurve=(c,s)=>{const r=1-s,w=[r**3,3*r*r*s,3*r*s*s,s**3];return [0,1].map(k=>c.reduce((t,p,i)=>t+p[k]*w[i],0))};
+// The clearer side of the two, unless your finger curved the other way.
+function shapeOf(src,to,wanted){
+  const blocks=[];
+  now.at.forEach((q,i)=>{if(!(to.kind==='atom'&&to.id===i)&&!(src.kind==='pair'&&owner(src)===i&&!P.atoms[i].label)){
+    blocks.push([q,P.atoms[i].label?.42:.2]);if(now.side[i])blocks.push([add(q,now.side[i],.38),.36])}});
+  for(const id in now.pairs) if(!(src.kind==='pair'&&src.id===id)) blocks.push([pairPoint(P,...now.pairs[id],now.at),.22]);
+  for(const a in now.charges) blocks.push([add(now.at[a],unit(now.charges[a][1]),chargeReach(P,a)),.26]);
+  for(const w of arrows) if(!w.wrong&&!same(w.from,src)) for(const s of [.2,.4,.6,.8]) blocks.push([onCurve(curve(w.from,w.to,w.side,w.rise),s),.3]);
+  let best=null,low=1e9;
+  for(const side of [1,-1]) for(const rise of [1,1.5,.7]){
+    const c=curve(src,to,side,rise),pts=Array.from({length:15},(_,i)=>onCurve(c,i/14));
+    let bad=(rise===1?0:.02)+(pts[7][1]>=(pts[0][1]+pts[14][1])/2?0:.02)+(wanted&&wanted!==side?.12:0);
+    for(const [q,room] of blocks) bad+=Math.max(room-Math.min(...pts.map(x=>dist(x,q))),0)**2*4;
+    if(bad<low){low=bad;best={side,rise}}
+  }
+  return best;
+}
+function drawArrow(c,color,o=1,extra=''){
+  const pts=Array.from({length:41},(_,i)=>onCurve(c,i/40)),tip=pts[40];
+  if(dist(c[0],tip)<.12) return '';
+  let cut=39;while(cut>1&&dist(pts[cut],tip)<.2)cut--;
+  const back=pts[cut],d=sub(tip,back),L=len(d)||1,n=[-d[1]/L,d[0]/L];
+  return `<g opacity="${o.toFixed(3)}"><polyline points="${pts.slice(0,cut+1).map(pt).join(' ')}" fill="none" stroke="${color}" stroke-width="${n1(.055*V.S)}" stroke-linecap="round" stroke-linejoin="round" ${extra}/><polygon points="${pt(tip)} ${pt(add(back,n,.105))} ${pt(add(back,n,-.105))}" fill="${color}"/></g>`;
+}
+function glow(thing,color){
+  const o=`fill="${color}" fill-opacity=".2" stroke="${color}" stroke-opacity=".75" stroke-width="2"`;
+  if(thing.kind==='bond'){const [a,b]=ends(thing.id).map(at),L=dist(a,b),deg=angleOf(sub(b,a))*180/Math.PI,h=Math.max(.21*V.S,16);
+    return `<rect x="${n1(-h*.6)}" y="${n1(-h)}" width="${n1(L+h*1.2)}" height="${n1(2*h)}" rx="${n1(h)}" transform="translate(${a.map(n1)}) rotate(${n1(deg)})" ${o}/>`}
+  const q=at(thing.kind==='atom'?now.at[thing.id]:sourcePoint(thing));
+  return `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="${n1(thing.kind==='atom'?Math.max(.46*V.S,34):.2*V.S)}" ${o}/>`;
+}
+
+// ---- State ----
+let arrows=[],solved=[],drag=null,armed=null,mode='draw',time=0,plan=null,fade=0,frame=0,run=0;
+function tell(text,look=''){say.textContent=text;say.className=look}
+function render(){
+  const live=drag||armed;let s='';
+  if(mode==='draw'&&live){s+=glow(live.from,'#8FD3FF');if(live.to)s+=glow(live.to,'#FFD24A')}
+  s+=molecules(P,now,P.steps[stepNo],time,plan,live&&live.from);
+  const o=1-fade;
+  if(o>.01&&mode!=='done') for(const w of arrows){
+    if(live&&(w.wrong||same(w.from,live.from))) continue;
+    s+=drawArrow(curve(w.from,w.to,w.side,w.rise),w.wrong?'#FF8AC2':'#FFD24A',o,w.wrong?`stroke-dasharray="${n1(.1*V.S)} ${n1(.11*V.S)}"`:'');
+  }
+  if(drag&&drag.shape) s+=drawArrow(drag.shape,'#FFD24A',drag.to?1:.55);
+  svg.innerHTML=s;
+}
+function buttons(){
+  const done=mode==='done';
+  for(const id of ['undo','clear','check']){$(id).hidden=done;$(id).disabled=mode!=='draw'||!arrows.length}
+  for(const id of ['again','replay','next']) $(id).hidden=!done;
+}
+function prompt(){
+  const n=P.steps.length,lead=n>1?`Step ${stepNo+1} of ${n}. `:'';
+  tell(lead+(arrows.length?'Add another arrow, or check your answer.':'Drag from electrons to where they go.'));
+}
+
+// ---- Drawing with a finger ----
+function spot(e){const r=svg.getBoundingClientRect();return from(e.clientX-r.left,e.clientY-r.top)}
+function bow(d){                                                 // which way your finger curved, if it clearly did
+  const a=d.trail[0],v=sub(d.p,a),L=len(v);let most=0;
+  if(L>.3) for(const q of d.trail){const u=sub(q,a),k=(v[0]*u[1]-v[1]*u[0])/L;if(Math.abs(k)>Math.abs(most))most=k}
+  return Math.abs(most)>.2?Math.sign(most):0;
+}
+function aim(d){                                                 // settle the target and the arrow's shape
+  const b=bow(d),k=d.to?d.to.kind+d.to.id+b:'';
+  if(!d.to){const q=now.pairs[d.from.id];d.side=b||(d.p[0]>=sourcePoint(d.from)[0]?1:-1)*(d.from.kind==='pair'&&Math.sin(q[1])<-.5?-1:1);d.rise=1}
+  else if(k!==d.known) Object.assign(d,shapeOf(d.from,d.to,b));
+  d.known=k;
+}
+function follow(){
+  const d=drag;frame=0;if(!d)return;
+  const goal=curve(d.from,d.to||d.p,d.side,d.rise);let still=true;
+  if(!d.shape){d.shape=goal.map(()=>goal[0]);still=false}
+  else d.shape=d.shape.map((p,i)=>{const q=mix(p,goal[i],.42);if(dist(q,goal[i])>.004){still=false;return q}return goal[i]});
+  render();if(!still)frame=requestAnimationFrame(follow);
+}
+const kick=()=>{if(!frame)frame=requestAnimationFrame(follow)};
+function announce(d){tell(d.to?`${nameFrom(d.from)} → ${nameTo(d.to)}`:nameFrom(d.from),'live')}
+function begin(id,p,src){drag={id,from:src,to:null,p,trail:[p],down:p,side:1,rise:1,moved:false,shape:null};announce(drag);render()}
+
+svg.addEventListener('pointerdown',e=>{
+  if(mode!=='draw'||drag||e.button>0) return;
+  e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch{}
+  const p=spot(e),src=findSource(p);
+  if(armed){                                                     // second tap of tap-then-tap
+    const a=armed;armed=null;begin(e.pointerId,p,a.from);
+    Object.assign(drag,{tap:true,other:src,to:same(src,a.from)&&a.from.kind==='pair'?null:findTarget(p,a.from,null)});
+    aim(drag);announce(drag);kick();return;
+  }
+  if(!src) return;
+  if(src.kind==='none'){tell('Arrows start from electrons: a lone pair or a bond.');return}
+  begin(e.pointerId,p,src);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id) return;
+  let d=drag;const p=spot(e);d.p=p;d.trail.push(p);
+  if(dist(p,d.down)*V.S>9) d.moved=true;
+  if(!d.moved) return;
+  if(d.tap&&d.other&&d.other.kind!=='none'&&dist(p,d.down)*V.S>26){   // it was a new drag after all
+    begin(d.id,d.down,d.other);Object.assign(drag,{p,trail:d.trail,moved:true});d=drag;
+  }
+  d.to=!d.tap&&dist(p,d.down)<.16?null:findTarget(p,d.from,d.to);
+  aim(d);announce(d);kick();
+});
+const key=w=>(w.from.kind==='pair'?'p'+owner(w.from):'b'+w.from.id)+'>'+w.to.kind[0]+w.to.id;
+function finish(e){
+  if(!drag||e.pointerId!==drag.id) return;
+  const d=drag;drag=null;cancelAnimationFrame(frame);frame=0;
+  if(e.type==='pointercancel'){prompt();render();return}
+  if(!d.moved&&!d.tap){armed={from:d.from};tell(`${nameFrom(d.from)} selected. Tap where it goes.`,'live');render();return}
+  if(d.to){
+    const w={from:d.from,to:d.to,side:d.side,rise:d.rise};
+    // The same electrons can only move once, so a new arrow replaces the old one.
+    arrows=arrows.filter(a=>!a.wrong&&!same(a.from,w.from)&&key(a)!==key(w));arrows.push(w);
+  }
+  arrows=arrows.filter(a=>!a.wrong);
+  prompt();buttons();render();
+}
+svg.addEventListener('pointerup',finish);svg.addEventListener('pointercancel',finish);
+svg.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});   // stops iOS magnifying and scrolling
+svg.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ---- Checking ----
+// An arrow that makes or strengthens a bond may point at the bond or at the atom it reaches.
+const bondKey=(a,b)=>[a+'-'+b,b+'-'+a].find(k=>k in now.bonds);
+function accepted(w){
+  const src=w.source.length===1?'p'+w.source[0]:'b'+bondKey(...w.source),out=[];
+  out.push(src+'>a'+(w.bond?w.bond[1]:w.target[0]));
+  if(w.bond&&bondKey(...w.bond)) out.push(src+'>b'+bondKey(...w.bond));
+  return out;
+}
+function check(){
+  armed=null;
+  const step=P.steps[stepNo];let best=null;
+  for(const answer of [step,...step.alts]){
+    const good=arrows.filter(a=>answer.arrows.some(w=>accepted(w).includes(key(a))));
+    if(!best||good.length>best.good.length) best={answer,good};
+  }
+  arrows.forEach(a=>a.wrong=!best.good.includes(a));
+  const bad=arrows.length-best.good.length,left=step.arrows.length-best.good.length;
+  if(bad) tell(bad>1?'The dashed arrows aren’t right. Draw new ones.':'The dashed arrow isn’t right. Draw a new one.','off');
+  else if(left) tell(`Right so far. It needs ${left>1?left+' more arrows':'one more arrow'}.`);
+  else{
+    if(best.answer!==step&&best.answer.note) arrows=model(step);  // animate the version we have
+    solved[stepNo]=arrows;react(best.answer.note);return}
+  render();
+}
+function model(step){
+  const list=step.arrows.map(w=>({from:w.source.length===1?{kind:'pair',id:String(w.pair)}:{kind:'bond',id:bondKey(...w.source)},
+    to:w.bond&&bondKey(...w.bond)?{kind:'bond',id:bondKey(...w.bond)}:{kind:'atom',id:w.bond?w.bond[1]:w.target[0]}}));
+  arrows=[];for(const w of list) arrows.push({...w,...shapeOf(w.from,w.to,0)});
+  return arrows;
+}
+
+// ---- Playing ----
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function react(note,replay){
+  mode='play';time=0;fade=0;buttons();const step=P.steps[stepNo];
+  plan=planFor(now,step,arrows);tell(note||step.caption);
+  const mine=++run,t0=performance.now(),hold=note?2600:replay?1200:700,still=calm.matches&&!replay;
+  const tick=clock=>{if(mine!==run)return;
+    const t=still?(clock-t0>hold?1:0):clamp((clock-t0-hold)/2600);time=t;fade=ramp(t,0,.18);
+    if(t<1){render();requestAnimationFrame(tick);return}
+    if(stepNo+1<P.steps.length){
+      now=step.end;stepNo++;time=0;fade=0;
+      if(replay){arrows=solved[stepNo];react(null,true)}else{arrows=[];mode='draw';prompt();buttons();render()}
+    }else{mode='done';time=1;tell(P.result);remember(P.id);buttons();render()}
+  };
+  requestAnimationFrame(tick);
+}
+function restart(){run++;stepNo=0;now=P.start;mode='draw';time=0;fade=0;solved=[];wipe()}
+function wipe(){arrows=[];armed=null;drag=null;prompt();buttons();render()}
+function replay(){stepNo=0;now=P.start;arrows=solved[0];react(null,true)}
+
+// ---- Buttons act when the finger lifts. Browsers can drop the click that quickly follows a drag ----
+let pressed=-1e9;
+function press(id,act){const b=$(id);
+  b.addEventListener('pointerup',e=>{const r=b.getBoundingClientRect();
+    if(e.button>0||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return;
+    pressed=performance.now();act()});
+  b.addEventListener('click',act);   // keyboard and VoiceOver
+}
+// The click that trails a press must not land on whatever the press just put on screen.
+addEventListener('click',e=>{if(e.detail&&performance.now()-pressed<600){e.preventDefault();e.stopPropagation()}},true);
+press('undo',()=>{armed=null;arrows.pop();arrows.forEach(a=>a.wrong=false);prompt();buttons();render()});
+press('clear',wipe);press('check',check);press('again',restart);press('replay',replay);
+press('back',()=>go(''));
+press('next',()=>{const i=PUZZLES.indexOf(P);go(i+1<PUZZLES.length?PUZZLES[i+1].id:'')});
+
+// ---- Pages ----
+let doneList=[];try{doneList=JSON.parse(localStorage.getItem('mechanisms-done'))||[]}catch{}
+function remember(id){if(!doneList.includes(id))doneList.push(id);try{localStorage.setItem('mechanisms-done',JSON.stringify(doneList))}catch{}}
+function home(){
+  $('list').innerHTML=PUZZLES.map(p=>{V=view(p,300,150,false);const n=p.steps.length;
+    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h2>${p.title}</h2><p>${p.task}</p>${doneList.includes(p.id)?'<p><b>Solved</b></p>':''}</a>`}).join('');
+}
+function fit(){const r=svg.getBoundingClientRect();if(!r.width||!r.height)return;V=view(P,r.width,r.height);
+  svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);svg.dataset.view=[V.S,...V.mid];render()}
+function show(){
+  const p=PUZZLES.find(q=>q.id===location.hash.slice(1));run++;
+  $('home').hidden=!!p;$('puzzle').hidden=!p;
+  if(!p){home();return}
+  P=p;$('title').textContent=p.title;$('task').textContent=p.task;svg.setAttribute('aria-label',p.title+': '+p.task);
+  $('next').textContent=PUZZLES.indexOf(p)+1<PUZZLES.length?'Next puzzle':'All puzzles';
+  restart();fit();
+}
+function go(id){if(id)location.hash=id;else{history.replaceState(null,'','#');show()}}
+addEventListener('hashchange',show);
+const watch=new ResizeObserver(()=>{if(!$('puzzle').hidden)fit()});watch.observe(svg);
+show();
+}
+</script></body></html>
