@@ -5,8 +5,7 @@ arrows are right, the reaction plays. It runs in any modern browser, with nothin
 
 **[Open the site](https://andrewjabdullah-debug.github.io/mechanism-practice/)**
 
-It has 20 reactions so far, grouped by topic: substitution and elimination, alkenes, additions to
-C=O, carboxylic acid derivatives, enolates and aromatic rings.
+It follows the chapters of a two-semester organic chemistry course and has 20 mechanisms so far.
 
 ## Accuracy
 
@@ -24,7 +23,7 @@ Found a mistake? Please [open an issue](https://github.com/andrewjabdullah-debug
 ## Files
 
 - `index.html` is the whole site: the drawing, the checking and the animation.
-- `reactions.py` lists the reactions. This is the file to edit to add one.
+- `reactions.py` lists the chapters and the problems in them. This is the file to edit.
 - `export_puzzles.py` checks the reactions and writes `puzzles.js`:
 
   ```

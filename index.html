@@ -19,11 +19,23 @@ svg text{font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:500}
 h1,h2,p{margin:0;text-wrap:balance}
 button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--pair);outline-offset:2px}
-#home{height:100%;overflow-y:auto;padding:32px 16px 40px}
-#home>*{max-width:1000px;margin-inline:auto}
-#home h1{font-size:34px;line-height:1.1;font-weight:600}
-#home>p{color:var(--quiet);margin-top:8px}
-#score{color:var(--arrow);min-height:1.45em}
+#home,#chapter{height:100%;overflow-y:auto;padding:32px 16px 40px}
+#chapter{padding-top:4px}
+:is(#home,#chapter)>*{max-width:1000px;margin-inline:auto}
+#home h1,#chapter h1{font-size:34px;line-height:1.1;font-weight:600}
+#home>p,#about{color:var(--quiet);margin-top:8px}
+#home>#score{color:var(--arrow)}
+#contents h2{font-size:22px;font-weight:600;margin:32px 0 6px}
+#contents ol{list-style:none;margin:0;padding:0}
+#contents li{border-top:1px solid #262D39}
+#contents li>*{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:0 4px;align-items:baseline;padding:13px 4px;color:inherit;text-decoration:none}
+#contents a:hover{background:var(--panel)}
+#contents b{font-weight:600;font-size:18px}
+#contents i{font-style:normal;color:var(--quiet)}
+#contents small{grid-column:2/-1;font-size:15px;color:var(--quiet)}
+#contents u{text-decoration:none;font-size:15px;color:var(--pair)}
+#contents .done u{color:var(--arrow)}
+#contents .empty b,#contents .empty u{color:var(--quiet);font-weight:500}
 #list section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:28px}
 #list h2{grid-column:1/-1;font-size:22px;font-weight:600}
 #list a{display:block;background:var(--panel);border-radius:18px;padding:0 18px 16px;color:inherit;text-decoration:none}
@@ -37,7 +49,10 @@ button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);bo
 header{padding:4px 20px 0;text-align:center}
 header h1{font-size:26px;line-height:1.15;font-weight:600;margin-bottom:4px}
 header p{color:var(--quiet)}
-#back{align-self:flex-start;background:none;color:var(--quiet);min-height:44px;padding:0 16px;font-size:16px}
+#up{display:block;width:100%;text-align:left}
+#up,#back{background:none;color:var(--quiet);min-height:44px;padding:0;font-size:16px}
+#back{align-self:flex-start;padding:0 16px}
+#chapter h1{margin-top:8px}
 #say{min-height:62px;padding:12px 20px 0;text-align:center;font-weight:500}
 #say.live{color:var(--arrow)}
 #say.off{color:var(--wrong)}
@@ -49,12 +64,18 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 </style></head><body>
 <main id="home">
 <h1>Mechanism practice</h1>
-<p>Draw the arrows. When they’re right, watch the reaction happen.</p>
+<p>Organic chemistry, chapter by chapter. Draw the arrows. When they’re right, watch the reaction happen.</p>
 <p id="score"></p>
+<div id="contents"></div>
+</main>
+<main id="chapter" hidden>
+<button id="up">‹ All chapters</button>
+<h1 id="name"></h1>
+<p id="about"></p>
 <div id="list"></div>
 </main>
 <main id="puzzle" hidden>
-<button id="back">‹ All puzzles</button>
+<button id="back">‹ Chapter</button>
 <header><h1 id="title"></h1><p id="task"></p><p id="flask"></p></header>
 <p id="say" aria-live="polite"></p>
 <svg id="stage" role="img"></svg>
@@ -63,7 +84,7 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <button id="again" hidden>Start over</button><button id="replay" hidden>Replay</button><button id="next" class="go" hidden>Next puzzle</button>
 </footer>
 </main>
-<script src="puzzles.js?v=fd4d01b2"></script>
+<script src="puzzles.js?v=ef6c25c1"></script>
 <script>
 {
 // ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
@@ -438,26 +459,40 @@ function press(id,act){const b=$(id);
 addEventListener('click',e=>{if(e.detail&&performance.now()-pressed<600){e.preventDefault();e.stopPropagation()}},true);
 press('undo',()=>{armed=null;arrows.pop();arrows.forEach(a=>a.wrong=false);prompt();buttons();render()});
 press('clear',wipe);press('check',check);press('again',restart);press('replay',replay);
-press('back',()=>go(''));
-press('next',()=>{const i=PUZZLES.indexOf(P);go(i+1<PUZZLES.length?PUZZLES[i+1].id:'')});
+press('back',()=>go(P.chapter));press('up',()=>go(''));
+press('next',()=>go((after(P)||{id:P.chapter}).id));
 
 // ---- Pages ----
 let doneList=[];try{doneList=JSON.parse(localStorage.getItem('mechanisms-done'))||[]}catch{}
 function remember(id){if(!doneList.includes(id))doneList.push(id);try{localStorage.setItem('mechanisms-done',JSON.stringify(doneList))}catch{}}
-function home(){
+const inside=id=>PUZZLES.filter(p=>p.chapter===id), solvedIn=list=>list.filter(p=>doneList.includes(p.id)).length;
+const after=p=>{const list=inside(p.chapter);return list[list.indexOf(p)+1]};
+// The kinds of problem a chapter can hold, in the order they are shown. Kinds with no problems are left out.
+const KINDS={concept:'Concepts',reagent:'Pick the reagent',product:'Pick the product',mechanism:'Mechanisms',synthesis:'Synthesis'};
+function contents(){
+  const row=(c,i)=>{const list=inside(c.id),n=solvedIn(list),words=!list.length?'Coming soon':n===list.length?'All solved':n?`${n} of ${list.length} solved`:list.length+(list.length>1?' problems':' problem');
+    const text=`<i>${i+1}</i><b>${c.title}</b><u>${words}</u><small>${c.about}</small>`;
+    return `<li class="${!list.length?'empty':n===list.length?'done':''}">${list.length?`<a href="#${c.id}">${text}</a>`:`<div>${text}</div>`}</li>`};
+  $('contents').innerHTML=[...new Set(CHAPTERS.map(c=>c.course))].map(t=>`<h2>${t}</h2><ol>${CHAPTERS.map((c,i)=>c.course===t?row(c,i):'').join('')}</ol>`).join('');
+  $('score').textContent=`${solvedIn(PUZZLES)} of ${PUZZLES.length} problems solved`;
+}
+function chapter(c){
   const card=p=>{V=view(p,300,150,false);
     return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p><p class="flask">${p.reagents}</p>${doneList.includes(p.id)?'<p><b>Solved</b></p>':''}</a>`};
-  $('list').innerHTML=[...new Set(PUZZLES.map(p=>p.topic))].map(t=>`<section><h2>${t}</h2>${PUZZLES.filter(p=>p.topic===t).map(card).join('')}</section>`).join('');
-  const n=PUZZLES.filter(p=>doneList.includes(p.id)).length;$('score').textContent=n?`${n} of ${PUZZLES.length} solved`:`${PUZZLES.length} reactions`;
+  $('name').textContent=`${CHAPTERS.indexOf(c)+1}. ${c.title}`;$('about').textContent=c.about;
+  $('list').innerHTML=Object.keys(KINDS).map(k=>{const list=inside(c.id).filter(p=>p.kind===k);
+    return list.length?`<section><h2>${KINDS[k]}</h2>${list.map(card).join('')}</section>`:''}).join('');
 }
 function fit(){const r=svg.getBoundingClientRect();if(!r.width||!r.height)return;V=view(P,r.width,r.height);
   svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);svg.dataset.view=[V.S,...V.mid];render()}
 function show(){
-  const p=PUZZLES.find(q=>q.id===location.hash.slice(1));run++;
-  $('home').hidden=!!p;$('puzzle').hidden=!p;
-  if(!p){home();return}
+  const id=location.hash.slice(1),p=PUZZLES.find(q=>q.id===id),c=!p&&CHAPTERS.find(q=>q.id===id&&inside(id).length);run++;
+  $('home').hidden=!!(p||c);$('chapter').hidden=!c;$('puzzle').hidden=!p;
+  if(c){chapter(c);$('chapter').scrollTop=0;return}
+  if(!p){contents();return}
   P=p;$('title').textContent=p.title;$('task').textContent=p.task;$('flask').textContent='Reagents: '+p.reagents;svg.setAttribute('aria-label',p.title+': '+p.task);
-  $('next').textContent=PUZZLES.indexOf(p)+1<PUZZLES.length?'Next puzzle':'All puzzles';
+  $('back').textContent='‹ '+CHAPTERS.find(q=>q.id===p.chapter).title;
+  $('next').textContent=after(p)?'Next problem':'Back to chapter';
   restart();fit();
 }
 function go(id){if(id)location.hash=id;else{history.replaceState(null,'','#');show()}}

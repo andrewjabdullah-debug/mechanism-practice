@@ -38,7 +38,7 @@ from rdkit import Chem  # noqa: E402
 from visualchem import Reaction, layout  # noqa: E402
 from visualchem.drawing import Mechanism  # noqa: E402
 
-from reactions import EQUIVALENT, TOPICS  # noqa: E402
+from reactions import CHAPTERS, EQUIVALENT, PROBLEMS  # noqa: E402
 
 
 def num(value):
@@ -190,7 +190,7 @@ def build(puzzle, steps):
     return reaction
 
 
-def export(puzzle, topic):
+def export(puzzle):
     reaction = build(puzzle, puzzle["steps"])
     check(puzzle, reaction, reaction.states)
     if "poses" in puzzle:
@@ -241,17 +241,24 @@ def export(puzzle, topic):
     enter = {str(a): step for m, step in puzzle.get("enter", {}).items() for a in molecules[m - 1]}
     print(f"{puzzle['id']:15} {size_on_phone(poses):4.0f} px   other answers {[len(s['alts']) for s in steps]}")
     return dict(
-        topic=topic, enter=enter, start=states[0], steps=steps,
+        kind="mechanism", enter=enter, start=states[0], steps=steps,
         atoms=[dict(s=a.symbol, label=a.label if i in drawing.labelled else None, beside=drawing.beside[i])
                for i, a in enumerate(drawing.states[0].atoms)],
-        **{k: puzzle[k] for k in ("id", "title", "task", "reagents", "result")},
+        **{k: puzzle[k] for k in ("chapter", "id", "title", "task", "reagents", "result")},
     )
 
 
 if __name__ == "__main__":
-    puzzles = [export(puzzle, topic) for topic, group in TOPICS for puzzle in group]
+    chapters = [dict(course=course, id=id, title=title, about=about)
+                for course, group in CHAPTERS for id, title, about in group]
+    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS]
+    assert len(ids) == len(set(ids)) and not known & set(ids), "every id must be different"
+    for problem in PROBLEMS:
+        assert problem["chapter"] in known, f"{problem['id']}: no chapter called {problem['chapter']}"
+    puzzles = [export(problem) for problem in PROBLEMS]
+    contents = json.dumps(chapters, ensure_ascii=False)
     lines = ",\n".join(json.dumps(p, separators=(",", ":"), ensure_ascii=False) for p in puzzles)
-    text = f"// Made by export_puzzles.py. Edit reactions.py instead.\nconst PUZZLES=[\n{lines}\n];\n"
+    text = f"// Made by export_puzzles.py. Edit reactions.py instead.\nconst CHAPTERS={contents};\nconst PUZZLES=[\n{lines}\n];\n"
     target = Path(sys.argv[2])
     target.write_text(text, encoding="utf-8")
     # Browsers keep old files for a while, so the page asks for this exact version.
