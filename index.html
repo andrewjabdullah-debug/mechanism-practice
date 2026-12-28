@@ -201,7 +201,7 @@ const owner=s=>now.pairs[s.id][0];
 const sourcePoint=s=>s.kind==='pair'?pairPoint(P,...now.pairs[s.id],now.at):mid(s.id);
 const targetPoint=t=>t.kind==='atom'?now.at[t.id]:mid(t.id);
 function atomName(i){const a=P.atoms[i],[h,k]=a.label&&a.beside||['',''];const sub2={2:'₂',3:'₃'}[k]||'';
-  return a.s==='C'?'C'+h+sub2:h&&a.s==='O'?'OH':a.s}
+  return a.s==='C'?'C'+h+sub2:h&&a.s==='O'?(k?'H'+sub2+'O':'OH'):a.s}
 const nameBond=k=>{const first=i=>({C:0,H:2}[P.atoms[i].s]??1),[a,b]=k.split('-').sort((x,y)=>first(x)-first(y));return P.atoms[a].s+({1:'–',2:'=',3:'≡'}[now.bonds[k][0]])+P.atoms[b].s+' bond'};
 const nameFrom=s=>s.kind==='pair'?P.atoms[owner(s)].s+' lone pair':nameBond(s.id);
 const nameTo=t=>t.kind==='atom'?atomName(t.id):nameBond(t.id);

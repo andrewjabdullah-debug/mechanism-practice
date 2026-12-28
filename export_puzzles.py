@@ -16,12 +16,14 @@ sys.path.insert(0,sys.argv[1])
 from visualchem import Reaction
 from visualchem.drawing import Mechanism
 r2=lambda v:round(float(v),3)+0.
-def export(id,reactants,title,task,steps,result,**style):
+def export(id,reactants,title,task,steps,result,poses=None,**style):
     kw={k:style.pop(k) for k in ('show_h',) if k in style}
     rx=Reaction(*reactants,title=title,result=result,**kw)
     for cap,arrows in steps:
         rx.step(cap)
         for a in arrows: rx.arrow(*a)
+    # visualchem lays molecules out side by side. poses stacks them instead, to suit a phone.
+    if poses: rx.positions=lambda:[np.array([[x,y,0.] for x,y in p]) for p in poses]
     M=Mechanism(rx,lone_pairs='all',**style); st=M.states
     k=lambda key:f"{key[0]}-{key[1]}"
     out=dict(id=id,title=title,task=task,result=result,products=rx.products,
@@ -49,6 +51,24 @@ PUZZLES=[
  [dict(id='e2',reactants=["[OH-]","[H]CC(C)Br"],title="E2 elimination",task="Use hydroxide as a base to make propene.",
   steps=[("Three electron pairs move at once.",[("O1 lone pair","H1"),("H1-C1 bond","C1-C2"),("C2-Br1 bond","Br1")])],
   result="You made propene, water and bromide.")],
+ [dict(id='sn1',reactants=["CC(C)(C)Br","[H]O","O"],title="SN1 substitution",task="Swap bromide for water, one step at a time.",
+  steps=[("Bromide leaves first, and a carbocation is left behind.",[("C2-Br1 bond","Br1")]),
+   ("Water attacks the flat carbocation.",[("O1 lone pair","C2")]),
+   ("A second water takes the extra hydrogen.",[("O2 lone pair","H1"),("H1-O1 bond","O1")])],
+  result="You made tert-butyl alcohol, bromide and hydronium.",
+  poses=[  # C1 C2 C3 C4 Br1 H1 O1 O2
+   [(-1.2,1.1),(-.2,1.1),(-.2,2.1),(.8,1.1),(-.2,.1),(2.1,-.6),(1.1,-.6),(.6,-2)],
+   [(-1.066,.6),(-.2,1.1),(-.2,2.1),(.666,.6),(-1.6,-1.2),(.9,-.8),(-.1,-.8),(.6,-2)],
+   [(-1.2,1.1),(-.2,1.1),(-.2,2.1),(.8,1.1),(-1.6,-1.2),(.666,-.4),(-.2,.1),(.6,-2)],
+   [(-1.2,1.1),(-.2,1.1),(-.2,2.1),(.8,1.1),(-1.6,-1.2),(.6,-1),(-.2,.1),(.6,-2)]])],
+ [dict(id='e1',reactants=["[H]CC(C)(C)Br","O"],title="E1 elimination",task="Make an alkene in two steps, with water as the base.",
+  steps=[("Bromide leaves first, and a carbocation is left behind.",[("C2-Br1 bond","Br1")]),
+   ("Water takes a hydrogen, and the C–H electrons make the double bond.",[("O1 lone pair","H1"),("H1-C1 bond","C1-C2")])],
+  result="You made 2-methylpropene, bromide and hydronium.",
+  poses=[  # H1 C1 C2 C3 C4 Br1 O1
+   [(-.94,-.32),(-.74,.66),(.2,1),(.2,2),(1.2,1),(.2,0),(-.8,-1.9)],
+   [(-.666,-.5),(-.666,.5),(.2,1),(.2,2),(1.066,.5),(1.6,-1),(-.666,-1.9)],
+   [(-.666,-1),(-.666,.5),(.2,1),(.2,2),(1.066,.5),(1.6,-1),(-.666,-2)]])],
  [dict(id='acyl',reactants=["[OH-]","CC(=O)Cl"],title="Acyl substitution",task="Swap chloride for hydroxide in two steps.",
   steps=[("Hydroxide attacks the carbonyl carbon.",[("O1 lone pair","C2"),("C2=O2 bond","O2")]),
    ("The C=O bond re-forms and chloride leaves.",[("O2 lone pair","C2-O2"),("C2-Cl1 bond","Cl1")])],

@@ -3,7 +3,7 @@
 Practice organic chemistry mechanisms by drawing the arrows with your finger or a mouse. When the
 arrows are right, the reaction plays. It runs in any modern browser, with nothing to install.
 
-Five puzzles so far: SN2, E2, acyl substitution, aldol addition and alkene bromination.
+Seven puzzles so far: SN2, E2, SN1, E1, acyl substitution, aldol addition and alkene bromination.
 
 ## Files
 
