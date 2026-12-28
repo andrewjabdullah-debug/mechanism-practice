@@ -23,13 +23,16 @@ button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);bo
 #home>*{max-width:1000px;margin-inline:auto}
 #home h1{font-size:34px;line-height:1.1;font-weight:600}
 #home>p{color:var(--quiet);margin-top:8px}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:24px}
+#score{color:var(--arrow);min-height:1.45em}
+#list section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:28px}
+#list h2{grid-column:1/-1;font-size:22px;font-weight:600}
 #list a{display:block;background:var(--panel);border-radius:18px;padding:0 18px 16px;color:inherit;text-decoration:none}
 #list a:hover{background:#222936}
 #list svg{display:block;width:100%;height:150px}
-#list h2{font-size:19px;font-weight:600}
+#list h3{margin:0;font-size:19px;font-weight:600}
 #list p{color:var(--quiet);font-size:15px}
 #list b{color:var(--arrow);font-weight:500}
+#list .flask,#flask{color:var(--pair);font-size:15px}
 #puzzle{height:100%;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 header{padding:4px 20px 0;text-align:center}
 header h1{font-size:26px;line-height:1.15;font-weight:600;margin-bottom:4px}
@@ -47,11 +50,12 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <main id="home">
 <h1>Mechanism practice</h1>
 <p>Draw the arrows. When they’re right, watch the reaction happen.</p>
+<p id="score"></p>
 <div id="list"></div>
 </main>
 <main id="puzzle" hidden>
 <button id="back">‹ All puzzles</button>
-<header><h1 id="title"></h1><p id="task"></p></header>
+<header><h1 id="title"></h1><p id="task"></p><p id="flask"></p></header>
 <p id="say" aria-live="polite"></p>
 <svg id="stage" role="img"></svg>
 <footer>
@@ -59,7 +63,7 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <button id="again" hidden>Start over</button><button id="replay" hidden>Replay</button><button id="next" class="go" hidden>Next puzzle</button>
 </footer>
 </main>
-<script src="puzzles.js"></script>
+<script src="puzzles.js?v=fd4d01b2"></script>
 <script>
 {
 // ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
@@ -76,8 +80,8 @@ function toSegment(p,a,b){const d=sub(b,a),k=clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])
 const orders=n=>n.length<2?[n]:n.flatMap((x,i)=>orders([...n.slice(0,i),...n.slice(i+1)]).map(r=>[x,...r]));
 
 const INK='#F2F4F8', LABEL=.27;
-const COLOR={O:'#FF6B63',N:'#7AA2FF',F:'#7EE0A3',Cl:'#6FDB7C',Br:'#F0915A',I:'#C58BFF',S:'#FFE066',P:'#FFB057'};
-const WIDE={O:.35,C:.33,H:.335,Br:.47,Cl:.45,N:.35};           // letter widths in bond lengths
+const COLOR={O:'#FF6B63',N:'#7AA2FF',F:'#7EE0A3',Cl:'#6FDB7C',Br:'#F0915A',I:'#C58BFF',S:'#FFE066',P:'#FFB057',B:'#FFB3A7'};
+const WIDE={O:.35,C:.33,H:.335,Br:.47,Cl:.45,N:.35,I:.14,S:.31,P:.31,F:.29,B:.31,Mg:.68};           // letter widths in bond lengths
 
 // ---- The puzzle on screen ----
 let P=PUZZLES[0], stepNo=0, now=P.start;                       // now = atoms, bonds and pairs before this step
@@ -89,10 +93,11 @@ const states=p=>[p.start,...p.steps.map(s=>s.end)];
 function view(p,W,H,all=true){                                 // room for every moment of the puzzle
   const b=[9,9,-9,-9],grow=(q,r)=>{b[0]=Math.min(b[0],q[0]-r);b[1]=Math.min(b[1],q[1]-r);b[2]=Math.max(b[2],q[0]+r);b[3]=Math.max(b[3],q[1]+r)};
   for(const s of all?states(p):[p.start]){
-    s.at.forEach((q,i)=>{grow(q,p.atoms[i].label?.22:.06);if(s.side[i])grow(add(q,s.side[i],p.atoms[i].beside[1]?.62:.46),.1)});
-    for(const [a,g] of Object.values(s.pairs)) grow(pairPoint(p,a,g,s.at),.1);
-    for(const a in s.charges) grow(add(s.at[a],unit(s.charges[a][1]),chargeReach(p,a)),.16);
+    s.at.forEach((q,i)=>{if(!all&&waiting(p,i,0))return;grow(q,p.atoms[i].label?.22:all?.28:.06);if(s.side[i])grow(add(q,s.side[i],p.atoms[i].beside[1]?.62:.46),.1)});
+    for(const [a,g] of Object.values(s.pairs)) if(all||!waiting(p,a,0)) grow(pairPoint(p,a,g,s.at),.1);
+    for(const a in s.charges) if(all||!waiting(p,a,0)) grow(add(s.at[a],unit(s.charges[a][1]),chargeReach(p,a)),.16);
   }
+  if(all) for(const s of p.steps) for(const f of s.path) for(const q of f) grow(q,.2);
   return {W,H,S:Math.min((W-20)/(b[2]-b[0]),(H-16)/(b[3]-b[1]),all?130:52),mid:[(b[0]+b[2])/2,(b[1]+b[3])/2]};
 }
 const pairPoint=(p,a,angle,where)=>add(where[a],unit(angle),.4+.1*(p.atoms[a].s.length-1)*Math.abs(Math.cos(angle)));
@@ -103,9 +108,9 @@ const n1=v=>v.toFixed(1);
 function line(p,q,o=1,w=.052){const a=at(p),b=at(q);return `<line x1="${n1(a[0])}" y1="${n1(a[1])}" x2="${n1(b[0])}" y2="${n1(b[1])}" stroke="${INK}" stroke-width="${n1(w*V.S)}" stroke-linecap="round" opacity="${o.toFixed(3)}"/>`}
 function bond(p,a,b,order,crowd,wedge,where,z){
   const d=sub(where[b],where[a]),L=len(d),w=[d[0]/L,d[1]/L],n=[-w[1],w[0]];
-  const la=p.atoms[a].label,lb=p.atoms[b].label,cut=l=>l?LABEL+(l.length-1)*.04:0;
-  if(order<=.01||cut(la)+cut(lb)>=L-.05) return '';
-  const s=add(where[a],w,cut(la)),e=add(where[b],w,-cut(lb));
+  const la=p.atoms[a].label,lb=p.atoms[b].label,cut=i=>p.atoms[i].label?Math.max(LABEL,(WIDE[p.atoms[i].s]/2+.08)*Math.abs(w[0])):0;
+  if(order<=.01||cut(a)+cut(b)>=L-.05) return '';
+  const s=add(where[a],w,cut(a)),e=add(where[b],w,-cut(b));
   if(order<.99){let o='';const m=Math.max(Math.floor(dist(s,e)/.16),2);
     for(let i=0;i<m;i++)o+=line(mix(s,e,(i+.2)/m),mix(s,e,(i+.8)/m),Math.min(1,order*1.6)).replace('round','butt');return o}
   if(!wedge){const off=Math.abs(z[b])>Math.abs(z[a])?b:a;wedge=[off,z[off]]}
@@ -116,6 +121,7 @@ function bond(p,a,b,order,crowd,wedge,where,z){
     let o='';for(let i=1;i<7;i++){const m=mix(tip,wide,i/6);o+=line(add(m,n,half*i/6),add(m,n,-half*i/6),1,.036).replace('round','butt')}return o}
   let o=line(s,e);const inset=la||lb?0:.12;
   if(order>1.01) o+=line(add(add(s,n,.15*crowd),w,inset),add(add(e,n,.15*crowd),w,-inset),Math.min(order-1,1));
+  if(order>2.01) o+=line(add(add(s,n,-.15*crowd),w,inset),add(add(e,n,-.15*crowd),w,-inset),Math.min(order-2,1));
   return o;
 }
 function dots(p,angle,o=1,big=1){const n=unit(angle+Math.PI/2);
@@ -132,24 +138,29 @@ function attached(p,i,side,where,o){
 function around(c,p,q,t){const u=sub(p,c),v=sub(q,c),a=angleOf(u),w=wrap(angleOf(v)-a);return add(c,unit(a+w*t),len(u)+(len(v)-len(u))*t)}
 function place(step,t){const x=smooth(t)*(step.path.length-1),i=Math.min(Math.floor(x),step.path.length-2);return step.path[i].map((p,k)=>mix(p,step.path[i+1][k],x-i))}
 
-function molecules(p,old,step,t,plan,grab){
+// Some molecules are only added at a later step. Until then they are not drawn and can't be touched.
+const waiting=(p,i,n)=>(p.enter[i]||1)>n+1;
+function molecules(p,old,step,t,plan,grab,n=0){
+  const off=i=>waiting(p,i,n);
   const next=t>0?step.end:old, where=t>0?place(step,t):old.at, flow=ramp(t,.1,.75);let s='';
   const z=old.at.map((q,i)=>q[2]+(next.at[i][2]-q[2])*smooth(t));
   const wedgeOf=(a,b)=>{for(const [x,y] of [[a,b],[b,a]]){const k=x+'-'+y;if(k in old.wedges||k in next.wedges){const u=old.wedges[k]||0;return [y,u+((next.wedges[k]||0)-u)*smooth(t)]}}return null};
   for(const k of new Set([...Object.keys(old.bonds),...Object.keys(next.bonds)])){
     const u=old.bonds[k]||[0,1],v=next.bonds[k]||[0,1],[a,b]=k.split('-').map(Number);
+    if(off(a)||off(b)) continue;
     s+=bond(p,a,b,u[0]+(v[0]-u[0])*flow,(u[0]>=v[0]?u:v)[1],wedgeOf(a,b),where,z);
   }
   p.atoms.forEach((a,i)=>{
-    if(!a.label) return;
+    if(!a.label||off(i)) return;
     s+=letter(a.label,where[i],COLOR[a.s]||INK);
     const u=old.side[i],v=next.side[i];
     if(!u) return;
     if(u+''===v+'') s+=attached(p,i,u,where,1);
-    else{const o1=1-ramp(t,.3,.5),o2=ramp(t,.5,.7);if(o1>.01)s+=attached(p,i,u,where,o1);if(o2>.01)s+=attached(p,i,v,where,o2)}
+    else{const o1=1-ramp(t,.45,.55),o2=1-o1;if(o1>.01)s+=attached(p,i,u,where,o1);if(o2>.01)s+=attached(p,i,v,where,o2)}
   });
   for(const id in old.pairs){
-    const [a,g]=old.pairs[id],big=grab&&grab.kind==='pair'&&grab.id===id?1.35:1;
+    const [a,g]=old.pairs[id];if(off(a)) continue;
+    const big=grab&&grab.kind==='pair'&&grab.id===id?1.35:1;
     if(t>0&&plan.leaves[id]){
       const [d,e]=plan.leaves[id],q=around(where[d],pairPoint(p,a,g,where),mix(where[d],where[e],.5),flow);
       s+=dots(q,angleOf(sub(q,where[d])),1-ramp(t,.5,.75));
@@ -165,7 +176,7 @@ function molecules(p,old,step,t,plan,grab){
       s+=dots(mix(middle,m,flow),angleOf(sub(m,middle)),Math.min(1,4*flow,4*(1-flow)))}
   }
   p.atoms.forEach((_,i)=>{
-    const u=old.charges[i],v=next.charges[i];if(!u&&!v) return;
+    const u=old.charges[i],v=next.charges[i];if(off(i)||!u&&!v) return;
     const g=u&&v?u[1]+wrap(v[1]-u[1])*smooth(t):(u||v)[1],spot=add(where[i],unit(g),chargeReach(p,i));
     if(u&&v&&u[0]===v[0]){s+=charge(u[0],spot,1);return}
     const o1=1-ramp(t,.2,.5),o2=ramp(t,.5,.85);
@@ -193,6 +204,7 @@ function planFor(old,step,drawn){
 }
 
 // ---- Things you can touch ----
+const here=i=>!waiting(P,i,stepNo), hereBond=k=>k.split('-').every(here);
 const ends=k=>{const [a,b]=k.split('-').map(Number),p=now.at[a],q=now.at[b],d=sub(q,p),L=len(d);
   return [add(p,d,(P.atoms[a].label?LABEL:.1)/L),add(q,d,-(P.atoms[b].label?LABEL:.1)/L)]};
 const mid=k=>{const [a,b]=k.split('-');return mix(now.at[a],now.at[b],.5)};
@@ -200,8 +212,8 @@ const same=(a,b)=>!!a&&!!b&&a.kind===b.kind&&a.id===b.id;
 const owner=s=>now.pairs[s.id][0];
 const sourcePoint=s=>s.kind==='pair'?pairPoint(P,...now.pairs[s.id],now.at):mid(s.id);
 const targetPoint=t=>t.kind==='atom'?now.at[t.id]:mid(t.id);
-function atomName(i){const a=P.atoms[i],[h,k]=a.label&&a.beside||['',''];const sub2={2:'₂',3:'₃'}[k]||'';
-  return a.s==='C'?'C'+h+sub2:h&&a.s==='O'?(k?'H'+sub2+'O':'OH'):a.s}
+function atomName(i){const a=P.atoms[i],[h,k]=a.label&&a.beside||['',''];const sub2={2:'₂',3:'₃',4:'₄'}[k]||'';
+  return h&&a.s==='O'?(k?'H'+sub2+'O':'OH'):a.s+h+sub2}
 const nameBond=k=>{const first=i=>({C:0,H:2}[P.atoms[i].s]??1),[a,b]=k.split('-').sort((x,y)=>first(x)-first(y));return P.atoms[a].s+({1:'–',2:'=',3:'≡'}[now.bonds[k][0]])+P.atoms[b].s+' bond'};
 const nameFrom=s=>s.kind==='pair'?P.atoms[owner(s)].s+' lone pair':nameBond(s.id);
 const nameTo=t=>t.kind==='atom'?atomName(t.id):nameBond(t.id);
@@ -209,19 +221,20 @@ const nameTo=t=>t.kind==='atom'?atomName(t.id):nameBond(t.id);
 // The finger always means the nearest sensible thing.
 function findSource(p){
   let on=-1;                                                    // touching a letter counts as its lone pairs
-  now.at.forEach((q,i)=>{if(P.atoms[i].label&&toSegment(p,q,now.side[i]?add(q,now.side[i],.4):q)<(now.side[i]?.24:.2))on=i});
+  now.at.forEach((q,i)=>{if(P.atoms[i].label&&here(i)&&toSegment(p,q,now.side[i]?add(q,now.side[i],.4):q)<(now.side[i]?.24:.2))on=i});
   let best=null,near=.8;
-  for(const id in now.pairs){const [a,g]=now.pairs[id],d=dist(p,pairPoint(P,a,g,now.at))-(a===on?1:0);if(d<near-1e-6){near=d;best={kind:'pair',id}}}
+  for(const id in now.pairs){const [a,g]=now.pairs[id];if(!here(a)) continue;
+    const d=dist(p,pairPoint(P,a,g,now.at))-(a===on?1:0);if(d<near-1e-6){near=d;best={kind:'pair',id}}}
   if(near<0) return best;
   if(on>=0) return {kind:'none'};
-  for(const id in now.bonds){const d=toSegment(p,...ends(id));if(d<near){near=d;best={kind:'bond',id}}}
+  for(const id in now.bonds) if(hereBond(id)){const d=toSegment(p,...ends(id));if(d<near){near=d;best={kind:'bond',id}}}
   return best;
 }
 function findTarget(p,src,held){
   let best=null,near=.95;
   const look=(t,d)=>{if(same(t,held)) d-=.14;if(d<near){near=d;best=t}};   // hold on, so it never flickers
-  now.at.forEach((q,i)=>{if(!(src.kind==='pair'&&owner(src)===i)) look({kind:'atom',id:i},dist(p,q))});
-  for(const id in now.bonds) if(!(src.kind==='bond'&&src.id===id)) look({kind:'bond',id},dist(p,mid(id))/.75);   // only near its middle
+  now.at.forEach((q,i)=>{if(here(i)&&!(src.kind==='pair'&&owner(src)===i)) look({kind:'atom',id:i},dist(p,q))});
+  for(const id in now.bonds) if(hereBond(id)&&!(src.kind==='bond'&&src.id===id)) look({kind:'bond',id},dist(p,mid(id))/.75);   // only near its middle
   return best;
 }
 
@@ -241,7 +254,7 @@ const onCurve=(c,s)=>{const r=1-s,w=[r**3,3*r*r*s,3*r*s*s,s**3];return [0,1].map
 // The clearer side of the two, unless your finger curved the other way.
 function shapeOf(src,to,wanted){
   const blocks=[];
-  now.at.forEach((q,i)=>{if(!(to.kind==='atom'&&to.id===i)&&!(src.kind==='pair'&&owner(src)===i&&!P.atoms[i].label)){
+  now.at.forEach((q,i)=>{if(here(i)&&!(to.kind==='atom'&&to.id===i)&&!(src.kind==='pair'&&owner(src)===i&&!P.atoms[i].label)){
     blocks.push([q,P.atoms[i].label?.42:.2]);if(now.side[i])blocks.push([add(q,now.side[i],.38),.36])}});
   for(const id in now.pairs) if(!(src.kind==='pair'&&src.id===id)) blocks.push([pairPoint(P,...now.pairs[id],now.at),.22]);
   for(const a in now.charges) blocks.push([add(now.at[a],unit(now.charges[a][1]),chargeReach(P,a)),.26]);
@@ -276,7 +289,7 @@ function tell(text,look=''){say.textContent=text;say.className=look}
 function render(){
   const live=drag||armed;let s='';
   if(mode==='draw'&&live){s+=glow(live.from,'#8FD3FF');if(live.to)s+=glow(live.to,'#FFD24A')}
-  s+=molecules(P,now,P.steps[stepNo],time,plan,live&&live.from);
+  s+=molecules(P,now,P.steps[stepNo],time,plan,live&&live.from,stepNo);
   const o=1-fade;
   if(o>.01&&mode!=='done') for(const w of arrows){
     if(live&&(w.wrong||same(w.from,live.from))) continue;
@@ -292,7 +305,7 @@ function buttons(){
 }
 function prompt(){
   const n=P.steps.length,lead=n>1?`Step ${stepNo+1} of ${n}. `:'';
-  tell(lead+(arrows.length?'Add another arrow, or check your answer.':'Drag from electrons to where they go.'));
+  tell(lead+(arrows.length?'Add another arrow, or check your answer.':P.steps[stepNo].ask||'Drag from electrons to where they go.'));
 }
 
 // ---- Drawing with a finger ----
@@ -432,8 +445,10 @@ press('next',()=>{const i=PUZZLES.indexOf(P);go(i+1<PUZZLES.length?PUZZLES[i+1].
 let doneList=[];try{doneList=JSON.parse(localStorage.getItem('mechanisms-done'))||[]}catch{}
 function remember(id){if(!doneList.includes(id))doneList.push(id);try{localStorage.setItem('mechanisms-done',JSON.stringify(doneList))}catch{}}
 function home(){
-  $('list').innerHTML=PUZZLES.map(p=>{V=view(p,300,150,false);const n=p.steps.length;
-    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h2>${p.title}</h2><p>${p.task}</p>${doneList.includes(p.id)?'<p><b>Solved</b></p>':''}</a>`}).join('');
+  const card=p=>{V=view(p,300,150,false);
+    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p><p class="flask">${p.reagents}</p>${doneList.includes(p.id)?'<p><b>Solved</b></p>':''}</a>`};
+  $('list').innerHTML=[...new Set(PUZZLES.map(p=>p.topic))].map(t=>`<section><h2>${t}</h2>${PUZZLES.filter(p=>p.topic===t).map(card).join('')}</section>`).join('');
+  const n=PUZZLES.filter(p=>doneList.includes(p.id)).length;$('score').textContent=n?`${n} of ${PUZZLES.length} solved`:`${PUZZLES.length} reactions`;
 }
 function fit(){const r=svg.getBoundingClientRect();if(!r.width||!r.height)return;V=view(P,r.width,r.height);
   svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);svg.dataset.view=[V.S,...V.mid];render()}
@@ -441,7 +456,7 @@ function show(){
   const p=PUZZLES.find(q=>q.id===location.hash.slice(1));run++;
   $('home').hidden=!!p;$('puzzle').hidden=!p;
   if(!p){home();return}
-  P=p;$('title').textContent=p.title;$('task').textContent=p.task;svg.setAttribute('aria-label',p.title+': '+p.task);
+  P=p;$('title').textContent=p.title;$('task').textContent=p.task;$('flask').textContent='Reagents: '+p.reagents;svg.setAttribute('aria-label',p.title+': '+p.task);
   $('next').textContent=PUZZLES.indexOf(p)+1<PUZZLES.length?'Next puzzle':'All puzzles';
   restart();fit();
 }
