@@ -12,6 +12,8 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
+import shapes
+
 SUB, OUTER = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉"), {"H": 1, "B": 3, "C": 4, "N": 5, "O": 6, "F": 7, "S": 6, "Cl": 7, "Br": 7, "I": 7}
 
 # Approximate pKa values from textbook tables. The key is the acid.
@@ -21,7 +23,10 @@ PKA = {
     "CCO": 16, "CCCO": 16, "C#C": 25, "C#CC": 25, "N": 38, "CCN": 38, "CCCN": 38, "C=C": 44, "CC": 50, "CCCC": 50,
 }
 # Boiling points in °C
-BOILS = {"CCCCO": 118, "CCCC=O": 75, "CCOCC": 35, "CCCCC": 36, "CC(C)CC": 28, "CC(C)(C)C": 10}
+BOILS = {
+    "CCCCO": 118, "CCCC=O": 75, "CCOCC": 35, "CCCCC": 36, "CC(C)CC": 28, "CC(C)(C)C": 10,
+    "CCCCCCC": 98, "CCCCCC": 69, "CCC(C)CC": 63, "CC(C)C(C)C": 58, "CCC(C)(C)C": 50,
+}
 
 
 def read(smiles):
@@ -119,7 +124,33 @@ def quoted(part, table, word):
 WORKED_OUT = {
     "hydrogens": hydrogens, "lone pairs": lone_pairs, "formal charge": formal_charge, "hybridization": hybridization,
     "angle": angle, "formula": formula, "pi bonds": pi_bonds, "sigma bonds": sigma_bonds, "unsaturation": unsaturation,
-    "times stronger": times_stronger,
+    "times stronger": times_stronger, "relationship": shapes.relationship, "R or S": shapes.chirality, "E or Z": shapes.chirality,
+    "stereoisomers": lambda smiles: str(shapes.stereoisomers(smiles)),
+    "alkane isomers": lambda carbons: str(shapes.alkane_isomers(carbons)),
+    "different hydrogens": lambda smiles: str(shapes.different_hydrogens(smiles)),
+    "oxygen to burn": lambda smiles: f"{shapes.oxygen_to_burn(smiles):g}",
+    "barrier": lambda high, low: f"{high.energy() - low.energy():g} kJ/mol",
+    "cost of flipping": lambda chair: f"{abs(chair.flip().energy() - chair.energy()):g} kJ/mol",
+    "excess": lambda more, less: f"{more - less}%",
+    "share from rotation": lambda pure, seen: f"{50 + 50 * seen / pure:g}%",
+}
+# Facts that must be true of the right choice and of no other. Each gets the choice, the question's part and the given values.
+TRUE_OF_ONE = {
+    "same molecule": lambda c, part: shapes.smiles_of(c) == shapes.smiles_of(part["show"][0]),
+    "chiral": lambda c, part: shapes.is_chiral(c),
+    "achiral": lambda c, part: not shapes.is_chiral(c),
+    "meso": lambda c, part: shapes.is_meso(c),
+    "racemic": lambda c, part: "." in c and shapes.is_chiral(c.split(".")[0]) and shapes.mirror(c.split(".")[0]) == shapes.smiles_of(c.split(".")[1]),
+    "after a flip": lambda c, part: c.arrangement() == part["show"][0].flip().arrangement(),
+    "name": lambda c, part: shapes.follows_rules(c, shapes.smiles_of(part["show"][0])),
+    "molecule called": lambda c, part, name: shapes.smiles_of(c) == shapes.named(name),
+}
+# The right choice must have the lowest value, or the highest with "most" in the name
+RANKED = {
+    "least strain": lambda c: c.energy(), "most strain": lambda c: -c.energy(),
+    "most stable isomer": shapes.lowest_chair, "boils lowest": lambda c: BOILS[c],
+    "most ring strain": lambda c: -shapes.RING_STRAIN[len(Chem.MolFromSmiles(c).GetRingInfo().AtomRings()[0])],
+    "least ring strain": lambda c: shapes.RING_STRAIN[len(Chem.MolFromSmiles(c).GetRingInfo().AtomRings()[0])],
 }
 
 
@@ -130,6 +161,21 @@ def check_fact(part, right):
         assert answer == right, f"{name} gives {answer}, not {right}"
         marked = [s for s in given if isinstance(s, str) and ":1]" in s]
         assert not marked or part["show"] == marked, f"{name}: the drawing marks another atom"
+    elif name in TRUE_OF_ONE:
+        only_right(part, right, lambda c: TRUE_OF_ONE[name](c, part, *given), name)
+    elif name in RANKED:
+        values = sorted((RANKED[name](c), c == right) for c, _ in part["choices"])
+        if name.endswith("strain") and "ring" not in name:
+            assert len({shapes.smiles_of(c) for c, _ in part["choices"]}) == 1, "these are different molecules"
+        assert values[0][1] and values[0][0] < values[1][0], f"{name}: {values}"
+        if name.startswith("boils"):
+            quoted(part, BOILS.get, "boils at")
+    elif name == "highest priority":  # given each choice as SMILES that start at the bond
+        groups = dict(zip((c for c, _ in part["choices"]), given[0]))
+        only_right(part, right, lambda c: all(shapes.higher(groups[c], g) for k, g in groups.items() if k != c), name)
+    elif name == "adds":  # given the alkene, the two new atoms and "syn" or "anti"
+        drawn = set(map(shapes.smiles_of, (right if part.get("drawn") else part["to"]).split(".")))
+        assert drawn == shapes.add_across(*given), f"the products are {shapes.add_across(*given)}, not {drawn}"
     elif name == "resonance form":  # the same atoms joined the same way, with the same total charge
         only_right(part, right, lambda c: skeleton(c) == skeleton(part["show"][0]), "resonance")
     elif name == "all resonance forms":

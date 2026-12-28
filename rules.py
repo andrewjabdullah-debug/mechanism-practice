@@ -20,6 +20,7 @@ RULES = {
     "e2 twice": f"[C:1]({HALIDE})[C:2]{HALIDE}>>[C:1]#[C:2]",
     "dehydrate": "[CX4;!H0:1][C:2][OH]>>[C:1]=[C:2]",
     # Taking a proton
+    "bromide to alkane": "[C:1]Br>>[C:1]",
     "alkoxide": "[C:1][OH:2]>>[C:1][O-:2]",
     "phenoxide": "[c:1][OH:2]>>[c:1][O-:2]",
     "carboxylate": "[C:1](=[O:2])[OH:3]>>[C:1](=[O:2])[O-:3]",
@@ -30,6 +31,7 @@ RULES = {
     # Alcohols
     "alcohol to bromide": "[CX4:1][OH]>>[C:1]Br",
     "alcohol to chloride": "[CX4:1][OH]>>[C:1]Cl",
+    "acetate": "[CX4;!H0:1]OS(=O)(=O)c1ccc(C)cc1>>[C:1]OC(C)=O",
     "tosylate": "[CX4:1][OH:2]>>[C:1][O:2]S(=O)(=O)c1ccc(C)cc1",
     "oxidize to C=O": "[CX4;H1,H2:1][OH:2]>>[C:1]=[O:2]",
     "oxidize to acid": "[CX4;H2:1][OH:2]>>[C:1](=[O:2])O",

@@ -145,6 +145,23 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 .side{display:flex;align-items:center;justify-content:center;gap:10px}
 .side span{font-size:22px;color:var(--quiet);width:14px;text-align:center}
 .scheme .both{flex:none}
+.side .and{width:auto;font-size:16px}
+#play{margin-top:14px;text-align:center}
+#play:not(:empty)+#choices:empty{display:none}
+#play p{color:var(--quiet);font-size:15px;min-height:1.45em;margin-top:8px}
+#play p.off{color:var(--wrong)}
+#play>svg{display:block;margin:0 auto;max-width:100%}
+.pad{position:relative;margin:0 auto}
+.pad svg{display:block}
+.pad button{position:absolute;padding:0;background:none;border-radius:50%;transform:translate(-50%,-50%)}
+.pad button::after{content:"";position:absolute;inset:0;margin:auto;width:13px;height:13px;border-radius:50%;border:2px solid #8D97A8;background:var(--bg)}
+.pad button[aria-pressed=true]::after{width:26px;height:26px;border:2.5px solid var(--arrow);background:#FFD24A55}
+.pad button.no::after{width:26px;height:26px;border:2.5px dashed var(--wrong);background:none}
+.pad button:disabled{cursor:default}
+#spin{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.turns{display:flex;gap:10px;justify-content:center;margin-top:4px}
+.turns button{flex:1;max-width:180px;min-height:48px;border-radius:14px;background:#262D39}
+#play .big{max-width:560px;margin-top:14px}
 </style></head><body>
 <main id="home">
 <h1>Mechanism practice</h1>
@@ -195,11 +212,12 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <header><h1 id="topic"></h1><p id="count"></p></header>
 <p id="ask"></p>
 <div id="scheme" class="scheme"></div>
+<div id="play"></div>
 <div id="choices"></div>
 <p id="because" aria-live="polite"></p>
 <button id="onward" hidden></button>
 </main>
-<script src="puzzles.js?v=70263986"></script>
+<script src="puzzles.js?v=54b7709a"></script>
 <script>
 {
 // ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
@@ -227,6 +245,8 @@ const from=(x,y)=>[(x-V.W/2)/V.S+V.mid[0],(V.H/2-y)/V.S+V.mid[1]];
 const pt=p=>{const q=at(p);return q[0].toFixed(1)+','+q[1].toFixed(1)};
 const states=p=>[p.start,...p.steps.map(s=>s.end)];
 function view(p,W,H,all=true){                                 // room for every moment of the puzzle
+  if(p.box||p.newman){const b=p.box||newman(p.newman).box,wide=(W-20)/(b[2]-b[0]),high=(H-16)/(b[3]-b[1]);
+    return {W,H,S0x:wide,S0y:high,S:Math.min(wide,high,64),mid:[(b[0]+b[2])/2,(b[1]+b[3])/2]}}
   const b=[9,9,-9,-9],grow=(q,r)=>{b[0]=Math.min(b[0],q[0]-r);b[1]=Math.min(b[1],q[1]-r);b[2]=Math.max(b[2],q[0]+r);b[3]=Math.max(b[3],q[1]+r)};
   for(const s of all?states(p):[p.start]){
     s.at.forEach((q,i)=>{if(!all&&waiting(p,i,0))return;grow(q,p.atoms[i].label?.22:all?.28:.06);if(s.side[i])grow(add(q,s.side[i],p.atoms[i].beside[1]?.62:.46),.1)});
@@ -587,8 +607,29 @@ function stills(mols,W,H,most=34){
   const views=mols.map(m=>view(m,W,H,false)),S=Math.min(most,...views.map(v=>v.S));
   return {S,html:mols.map((m,i)=>{const w=Math.ceil((W-20)/views[i].S0x*S+20),h=Math.ceil((H-16)/views[i].S0y*S+16);
     V={W:w,H:h,S,mid:views[i].mid};
-    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Structure ${i+1}">${m.mark==null?'':ring(m)}${molecules(m,m.start,null,0)}</svg>`})};
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Structure ${i+1}">${m.start?(m.mark==null?'':ring(m))+molecules(m,m.start,null,0):figure(m)}</svg>`})};
 }
+// Chairs, Newman projections and Fischer projections, which figures.py works out.
+const LOW={'₂':2,'₃':3}, TINT={OH:'O',HO:'O','NH₂':'N','H₂N':'N'};
+const breadth=t=>[...t].reduce((w,c)=>w+(LOW[c]?.17:c==='l'?.11:c==='r'?.17:'()'.includes(c)?.15:.335),0);
+function group(text,p,anchor){                                  // like CH₃, with real small numbers
+  let low=false;const html=[...text].map(c=>{const now=!!LOW[c],dy=now===low?'':` dy="${n1((now?.09:-.09)*V.S)}"`;low=now;
+    return `<tspan${dy}${now?` font-size="${n1(.28*V.S)}"`:''}>${LOW[c]||c}</tspan>`}).join('');
+  return letter(html,p,COLOR[TINT[text]||text]||INK,anchor)}
+function newman(m,turn=m.turn){                                 // the back bonds step aside when they would be hidden
+  const lined=((1+Math.cos(turn*Math.PI/60))/2)**3,way=deg=>unit((90-deg)*Math.PI/180),lines=[],texts=[],b=[0,0,0,0];
+  const put=(text,from,to,reach,lean)=>{const end=[way(to)[0]*reach,way(to)[1]*reach],d=way(to+lean),w=breadth(text)/2,k=Math.min(w/Math.abs(d[0]||1e-9),.2/Math.abs(d[1]||1e-9))+.1,c=add(add(end,d,k),way(to-90),lean<0?lined*(w-.1)*.55:0);
+    if(d[0]<-.4) text={'CH₃':'H₃C','CH₂CH₃':'H₃CH₂C'}[text]||text;
+    lines.push([[way(to)[0]*from,way(to)[1]*from],end]);texts.push([text,c]);
+    b[0]=Math.min(b[0],c[0]-w);b[1]=Math.min(b[1],c[1]-.24);b[2]=Math.max(b[2],c[0]+w);b[3]=Math.max(b[3],c[1]+.24)};
+  m.back.forEach((g,i)=>put(g,.62,turn+120*i+17*lined,1.08+.45*lined,4*lined));
+  m.front.forEach((g,i)=>put(g,0,120*i,1.08,-9*lined));
+  return {lines,texts,box:b}}
+function figure(m,turn){
+  if(!m.newman) return m.lines.map(([a,b,c,d,w])=>line([a,b],[c,d],1,w)).join('')+m.texts.map(([x,y,t,anchor])=>group(t,[x,y],anchor)).join('');
+  const {lines,texts}=newman(m.newman,turn),c=at([0,0]);
+  return lines.slice(0,3).map(l=>line(...l)).join('')+`<circle cx="${n1(c[0])}" cy="${n1(c[1])}" r="${n1(.62*V.S)}" fill="#11151C" stroke="${INK}" stroke-width="${n1(.052*V.S)}"/>`
+    +lines.slice(3).map(l=>line(...l)).join('')+texts.map(([t,p])=>group(t,p,'middle')).join('')}
 // A circle around the atom that a question asks about.
 function ring(m){const [x,y]=at(m.start.at[m.mark]),[dx,dy]=m.start.side[m.mark]||[0,0],r=m.start.charges[m.mark]?.66:.4;
   return `<ellipse cx="${n1(x+.17*dx*V.S)}" cy="${n1(y-.2*dy*V.S)}" rx="${n1((r+.12*Math.abs(dx))*V.S)}" ry="${n1((r+.2*Math.abs(dy))*V.S)}" fill="#FFD24A" fill-opacity=".18" stroke="#FFD24A" stroke-width="2"/>`}
@@ -602,7 +643,7 @@ function scheme(q,W,H){
   const room=W-flow-(q.over?20:0)-(q.to==='?'?80:0)-gaps(sides[0])-gaps(sides[1]);
   let d=stills(mols,W,H,Math.min(34,room/wide(mols))),tall=false;
   if(q.over&&d.S<22&&H>140){const t=stills(mols,W,H,Math.min(34,...sides.filter(l=>l.length).map(l=>(W-gaps(l))/wide(l))));if(t.S>d.S*1.15){d=t;tall=true}}
-  const side=html=>html.length>1?`<div class="side">${html.join('<span>+</span>')}</div>`:html.join('');
+  const side=html=>html.length>1?`<div class="side">${html.join(q.apart?'<span class="and">and</span>':'<span>+</span>')}</div>`:html.join('');
   const over=both?BOTH:q.over?`<div class="flow">${lines.join('<br>')}</div>`:'',n=q.show.length;
   return {tall,html:side(d.html.slice(0,n))+over+(q.to==='?'?'<div class="unknown">?</div>':side(d.html.slice(n)))};
 }
@@ -610,8 +651,11 @@ function shuffled(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=
 function pose(){
   const q=Q.parts[part],W=Math.min($('quiz').clientWidth-32,560),n=Q.parts.length;
   $('count').textContent=n>1?`Question ${part+1} of ${n}`:KINDS[Q.kind];
-  $('ask').textContent=q.ask;
+  $('ask').textContent=q.ask.replace(/\S+-\d\S*/g,t=>t.replaceAll('-','\u2011'));   // keep long names on one line
   const f=scheme(q,W,170);$('scheme').innerHTML=f.html;$('scheme').className=f.tall?'scheme tall':'scheme';$('scheme').hidden=!f.html;
+  $('because').textContent='';$('onward').hidden=true;$('quiz').scrollTop=0;$('play').replaceChildren();$('choices').replaceChildren();
+  if(q.tap) return tapping(q,W);
+  if(q.turn) return turning(q,W);
   const list=q.fixed?q.choices:shuffled(q.choices),drawn=!!list[0].mol,box=$('choices');
   let pics=drawn?stills(list.map(c=>c.mol),(W-10)/2-20,130):{html:[]};
   const wide=drawn&&pics.S<21;if(wide) pics=stills(list.map(c=>c.mol),W-20,120,28);   // too small side by side
@@ -619,13 +663,59 @@ function pose(){
     const b=document.createElement('button');
     if(drawn) b.innerHTML=pics[i];else b.textContent=c.text.replaceAll('  ','\n');
     b.addEventListener('click',()=>answer(b,c));return b}));
-  $('because').textContent='';$('onward').hidden=true;$('quiz').scrollTop=0;
 }
+function made(tag,look,text){const e=document.createElement(tag);e.className=look;e.textContent=text||'';return e}
+// Tap the right places on a drawing, then check.
+function tapping(q,W){
+  const {mol,spots,right,why,one,noun}=q.tap,pad=made('div','pad'),said=made('p',''),go=made('button','big','Check');
+  pad.innerHTML=stills([mol],W,300,64).html[0];pad.style.width=V.W+'px';
+  const where=spots.map(at),size=Math.min(48,...where.flatMap((p,i)=>where.slice(0,i).map(r=>dist(p,r))));
+  const dots=where.map(([x,y],i)=>{const b=made('button','');Object.assign(b.style,{left:x+'px',top:y+'px',width:size+'px',height:size+'px'});
+    b.setAttribute('aria-label',`${noun} ${i+1}`);b.setAttribute('aria-pressed',false);
+    b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';
+      for(const o of dots){if(one&&o!==b)o.setAttribute('aria-pressed',false);o.className=''}
+      b.setAttribute('aria-pressed',on);said.textContent='';said.className='';count()});return b});
+  const on=()=>dots.flatMap((b,i)=>b.getAttribute('aria-pressed')==='true'?[i]:[]);
+  const count=()=>{const n=on().length;go.disabled=!n;if(!one&&n)said.textContent=`${n} selected`};
+  go.addEventListener('click',()=>{
+    const mine=on(),off=mine.filter(i=>!right.includes(i)),left=right.length-(mine.length-off.length);
+    if(off.length){off.forEach(i=>{dots[i].className='no';dots[i].setAttribute('aria-pressed',false)});go.disabled=off.length===mine.length;said.className='off';said.textContent=why[off[0]];return}
+    if(left&&!one){said.className='off';said.textContent='Those are right, but there '+(left===1?'is one more.':'are more to find.');return}
+    dots.forEach(b=>b.disabled=true);go.remove();said.remove();finished()});
+  pad.append(...dots);count();$('play').append(pad,said,go)}
+// Turn the back carbon of a Newman projection.
+function turning(q,W){
+  const {newman:n,start,goal,why,energy}=q.turn,H=250,said=made('p','','Drag to turn the back carbon.'),go=made('button','big','Check'),turns=made('div','turns');
+  const pic=document.createElementNS('http://www.w3.org/2000/svg','svg');let turn=start,held=null,timer=0,graph=null;
+  pic.id='spin';pic.setAttribute('role','img');pic.setAttribute('aria-label','Newman projection');pic.setAttribute('viewBox',`0 0 ${W} ${H}`);pic.setAttribute('width',W);pic.setAttribute('height',H);
+  const settled=()=>((Math.round(turn/60)*60)%360+360)%360;
+  const draw=()=>{V={W,H,S:Math.min(58,(W-20)/5.1),mid:[0,0]};pic.innerHTML=figure({newman:n},turn);if(graph)graph.innerHTML=strain(energy,turn,W)};
+  const glide=to=>{cancelAnimationFrame(timer);const from=turn,t0=performance.now(),step=now=>{const t=Math.min((now-t0)/280,1);turn=from+(to-from)*smooth(t);draw();if(t<1)timer=requestAnimationFrame(step)};timer=requestAnimationFrame(step)};
+  const angle=e=>{const r=pic.getBoundingClientRect();return Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY)*180/Math.PI};
+  const fresh=()=>{if(!graph){said.className='';said.textContent=''}};
+  pic.addEventListener('pointerdown',e=>{cancelAnimationFrame(timer);pic.setPointerCapture(e.pointerId);held=angle(e);fresh()});
+  pic.addEventListener('pointermove',e=>{if(held==null)return;const a=angle(e);turn+=((a-held)%360+540)%360-180;held=a;draw()});
+  for(const k of ['pointerup','pointercancel'])pic.addEventListener(k,()=>{if(held!=null){held=null;glide(Math.round(turn/60)*60)}});
+  for(const [text,k] of [['↺ Turn left',-60],['Turn right ↻',60]]){const b=made('button','',text);b.addEventListener('click',()=>{fresh();glide(Math.round(turn/60)*60+k)});turns.append(b)}
+  go.addEventListener('click',()=>{cancelAnimationFrame(timer);turn=Math.round(turn/60)*60;draw();
+    if(!goal.includes(settled())){said.className='off';said.textContent=why[settled()];return}
+    go.remove();graph=made('div','');said.className='';said.textContent='Keep turning to see how the strain changes.';$('play').append(graph);draw();finished()});
+  draw();$('play').append(pic,turns,said,go)}
+// Strain against angle. The numbers belong to the staggered and eclipsed positions; the curve joins them.
+function strain(energy,turn,W){
+  const w=Math.min(W,360),h=150,top=Math.max(...energy),X=a=>18+(w-36)*a/360,Y=v=>h-38-(h-66)*v/top,E=a=>{const i=Math.floor(a/60)%6,t=a/60%1;return energy[i]+(energy[(i+1)%6]-energy[i])*(1-Math.cos(Math.PI*t))/2};
+  const now=(turn%360+360)%360,path=Array.from({length:91},(_,i)=>`${n1(X(i*4))},${n1(Y(E(i*4%360)))}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Strain as the bond turns" style="display:block;margin:8px auto 0"><polyline points="${path}" fill="none" stroke="#8FD3FF" stroke-width="2.5" stroke-linejoin="round"/>`
+    +[0,1,2,3,4,5,6].map(i=>{const v=energy[i%6],high=v>energy[(i+5)%6];return `<text x="${n1(X(i*60))}" y="${n1(Y(v)+(high?-9:20))}" font-size="13" fill="#F2F4F8" text-anchor="middle">${v}</text>`}).join('')
+    +`<circle cx="${n1(X(now))}" cy="${n1(Y(E(now)))}" r="7" fill="#FFD24A"/><text x="${w/2}" y="${h-3}" font-size="13" fill="#AEB7C6" text-anchor="middle">Strain in kJ/mol as the bond turns</text></svg>`}
 function answer(b,c){
   if(b.disabled) return;
   b.disabled=true;
   if(c.why){b.className='no';const w=document.createElement('small');w.textContent=c.why;b.append(w);return}
   b.className='yes';for(const o of $('choices').children) o.disabled=true;
+  finished();
+}
+function finished(){
   const last=part+1===Q.parts.length;if(last) remember(Q.id);
   $('because').innerHTML='<b>Right.</b> ';$('because').append(Q.parts[part].because);
   $('onward').textContent=last?onwardWords(Q):'Next question';$('onward').hidden=false;

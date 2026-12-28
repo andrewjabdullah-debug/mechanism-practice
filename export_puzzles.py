@@ -45,12 +45,16 @@ from rdkit.Geometry import Point2D  # noqa: E402
 from visualchem import Reaction, layout  # noqa: E402
 from visualchem.drawing import Mechanism  # noqa: E402
 
+from alkanes import ALKANES  # noqa: E402
 from basics import BASICS  # noqa: E402
 from facts import check_fact  # noqa: E402
+from figures import Chair, Drawn, Figure  # noqa: E402
 from learn import NAMING, REAGENTS  # noqa: E402
 from questions import QUESTIONS  # noqa: E402
 from reactions import CHAPTERS, EQUIVALENT, PROBLEMS  # noqa: E402
 from rules import RULES  # noqa: E402
+from shapes import judge_atoms, judge_chair, judge_turns  # noqa: E402
+from stereochemistry import STEREO  # noqa: E402
 from synthesis import SYNTHESIS  # noqa: E402
 
 
@@ -71,7 +75,8 @@ def flat(smiles):
 
 def check(puzzle, reaction, states):
     where = puzzle["id"]
-    made, wanted = sorted(map(flat, reaction.products)), sorted(map(flat, puzzle["makes"]))
+    look = same if "@" in "".join(puzzle["makes"]) else flat  # wedges count if any are written
+    made, wanted = sorted(map(look, reaction.products)), sorted(map(look, puzzle["makes"]))
     assert made == wanted, f"{where}: makes {made}, but reactions.py says {wanted}"
     for n, state in enumerate(states):
         assert sum(state.charges) == sum(states[0].charges), f"{where}: charge changes at step {n}"
@@ -270,12 +275,12 @@ def same(smiles):
 
 def unmarked(smiles):
     """Without the :1 that marks an atom."""
-    return re.sub(r":1\]", "]", smiles)
+    return re.sub(r":1\]", "]", smiles) if isinstance(smiles, str) else smiles
 
 
 def label_of(smiles):
     """R, S, E, Z, cis or trans, worked out from the structure."""
-    mol = Chem.MolFromSmiles(smiles)
+    mol = Chem.MolFromSmiles(smiles.smiles if isinstance(smiles, Figure) else smiles)
     Chem.rdCIPLabeler.AssignCIPLabels(mol)
     centres = [a for a in mol.GetAtoms() if a.HasProp("_CIPCode")]
     double = [b.GetProp("_CIPCode") for b in mol.GetBonds() if b.HasProp("_CIPCode")]
@@ -301,6 +306,8 @@ def label_of(smiles):
 
 def laid_out(smiles, like=None):
     """The molecule with flat positions. ``like`` is one already laid out, to lie the same way as."""
+    if isinstance(smiles, Drawn):
+        return redrawn(smiles)
     if "." in smiles:  # side by side, in the order they are written
         whole, edge = None, 0
         for part in map(laid_out, smiles.split(".")):
@@ -346,17 +353,83 @@ def laid_out(smiles, like=None):
     return mol
 
 
+def redrawn(drawn):
+    """The molecule turned on the page, turned over, or bent around a bond. Its wedges follow later."""
+    reader = Chem.SmilesParserParams()
+    reader.removeHs = not drawn.hydrogens
+    mol = Chem.MolFromSmiles(drawn.smiles, reader)
+    AllChem.Compute2DCoords(mol)
+    shape = mol.GetConformer()
+    if drawn.bend:
+        first, a, b, last = drawn.bend
+        moving, look = {b}, [b]  # everything on the far side of the bond
+        while look:
+            for n in mol.GetAtomWithIdx(look.pop()).GetNeighbors():
+                if n.GetIdx() not in moving | {a}:
+                    moving.add(n.GetIdx())
+                    look.append(n.GetIdx())
+        xy = shape.GetPositions()[:, :2]
+        along = (xy[b] - xy[a]) / np.linalg.norm(xy[b] - xy[a])
+        for i in moving:
+            step = xy[i] - xy[a]
+            x, y = xy[a] + 2 * np.dot(step, along) * along - step
+            shape.SetAtomPosition(i, (x, y, 0))
+    angle = math.radians(drawn.turn)
+    for i, (x, y, _) in enumerate(shape.GetPositions()):
+        x = -x if drawn.over else x
+        shape.SetAtomPosition(i, (x * math.cos(angle) - y * math.sin(angle), x * math.sin(angle) + y * math.cos(angle), 0))
+    return mol
+
+
 def picture(smiles, like=None):
     """A still drawing of one molecule, in the form the page uses for the start of a mechanism."""
+    if isinstance(smiles, Figure) and not isinstance(smiles, Drawn):
+        return smiles.picture()
+    if isinstance(smiles, Drawn):
+        return drawing_of(redrawn(smiles), smiles.smiles, None)
     marked = next((a.GetIdx() for a in Chem.MolFromSmiles(smiles).GetAtoms() if a.GetAtomMapNum()), None)
     smiles = unmarked(smiles)
-    mol = laid_out(smiles, like)
+    return drawing_of(laid_out(smiles, like), smiles, marked)
+
+
+def wedges_of(mol):
+    """Put each wedge where a chemist would: on a hydrogen that is drawn, then on O, N or a halogen, then on a short branch.
+
+    Gives {"3-5": 1} for a wedge that is narrow at atom 3, or -1 for a dash.
+    """
+    centres = [a.GetIdx() for a in mol.GetAtoms() if a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED]
+
+    def rank(bond, i):
+        other = bond.GetOtherAtom(mol.GetAtomWithIdx(i))
+        return (bond.IsInRing(), other.GetIdx() in centres, bond.GetBondTypeAsDouble() > 1, other.GetSymbol() != "H",
+                other.GetSymbol() == "C", other.GetDegree(), other.GetIdx())
+
+    chosen = {}
+    for i in centres:
+        bond = min((b for b in mol.GetAtomWithIdx(i).GetBonds() if b.GetIdx() not in chosen), key=lambda b: rank(b, i))
+        chosen[bond.GetIdx()] = i
+    # RDKit works out the direction, but only for a bond that begins at its stereocenter. So hand it such a copy.
+    copy = Chem.RWMol()
+    for atom in mol.GetAtoms():
+        copy.AddAtom(atom)
+    for bond in mol.GetBonds():
+        start = chosen.get(bond.GetIdx(), bond.GetBeginAtomIdx())
+        copy.AddBond(start, bond.GetOtherAtomIdx(start), bond.GetBondType())
+    copy.AddConformer(mol.GetConformer())
+    found = {}
+    for number, i in chosen.items():
+        bond = copy.GetBondWithIdx(number)
+        Chem.WedgeBond(bond, i, copy.GetConformer())
+        found[f"{i}-{bond.GetEndAtomIdx()}"] = {Chem.BondDir.BEGINWEDGE: 1, Chem.BondDir.BEGINDASH: -1}[bond.GetBondDir()]
+    return found
+
+
+def drawing_of(mol, smiles, marked):
     Chem.Kekulize(mol, clearAromaticFlags=True)
     xy = mol.GetConformer().GetPositions()[:, :2] / 1.5
-    Chem.WedgeMolBonds(mol, mol.GetConformer())
     centre = xy.mean(axis=0)
     lone_carbon = sum(a.GetSymbol() == "C" for a in mol.GetAtoms()) == 1
-    atoms, bonds, charges, side, wedges = [], {}, {}, {}, {}
+    atoms, bonds, charges, side, wedges = [], {}, {}, {}, wedges_of(mol)
     for i, atom in enumerate(mol.GetAtoms()):
         near = [xy[n.GetIdx()] - xy[i] for n in atom.GetNeighbors()]
         symbol, h = atom.GetSymbol(), atom.GetTotalNumHs()
@@ -384,9 +457,6 @@ def picture(smiles, like=None):
             towards = sum((xy[n] - xy[a] for n in others), np.zeros(2)) if others else centre - xy[a]
         crowded = 1 if along[0] * towards[1] - along[1] * towards[0] >= -1e-6 else -1
         bonds[f"{a}-{b}"] = [bond.GetBondTypeAsDouble(), crowded]
-        way = {Chem.BondDir.BEGINWEDGE: 1, Chem.BondDir.BEGINDASH: -1}.get(bond.GetBondDir())
-        if way:
-            wedges[f"{a}-{b}"] = way
     drawn = dict(atoms=atoms, enter={}, mark=marked, start=dict(
         at=[[num(x), num(y), 0] for x, y in xy], bonds=bonds, pairs={}, charges=charges, side=side, wedges=wedges))
     assert read_back(drawn) == same(smiles), f"{smiles} is drawn as {read_back(drawn)}"
@@ -406,6 +476,8 @@ def read_back(drawn):
         mol.AddAtom(new)
         conformer.SetAtomPosition(i, (x * 1.5, y * 1.5, 0))
     for key, (order, _) in start["bonds"].items():
+        if key not in start["wedges"]:
+            key = "-".join(reversed(key.split("-")))
         mol.AddBond(*map(int, key.split("-")), Chem.BondType.values[int(order)])
         if key in start["wedges"]:
             way = Chem.BondDir.BEGINWEDGE if start["wedges"][key] > 0 else Chem.BondDir.BEGINDASH
@@ -418,10 +490,42 @@ def read_back(drawn):
     return same(Chem.MolToSmiles(mol))
 
 
+def check_spots(where, part):
+    """Questions answered on the drawing: every place that can be tapped gets a verdict, worked out from the structure."""
+    if "turn" in part:
+        _, verdicts = judge_turns(part["turn"], part["every"])
+        wanted = part["right"]
+        assert verdicts[part["start"]], f"{where}: it starts at the answer"
+    elif isinstance(part["tap"], Chair):
+        verdicts, wanted = judge_chair(part["tap"], part["every"]), part["right"]
+    else:
+        verdicts = judge_atoms(part["tap"], part["every"])
+        wanted = [a.GetIdx() for a in Chem.MolFromSmiles(part["tap"]).GetAtoms() if a.GetAtomMapNum()]
+    found = [spot for spot, why in verdicts.items() if why is None]
+    assert sorted(found) == sorted(wanted) and found, f"{where}: the right places are {found}, not {wanted}"
+
+
+def export_spots(part):
+    if "turn" in part:
+        energies, verdicts = judge_turns(part["turn"], part["every"])
+        return dict(turn=dict(newman=part["turn"].picture()["newman"], start=part["start"], energy=energies,
+                              goal=[t for t, why in verdicts.items() if why is None], why=verdicts))
+    if isinstance(part["tap"], Chair):
+        drawn, verdicts = picture(part["tap"]), judge_chair(part["tap"], part["every"])
+        spots, noun = {s: drawn["spots"][2 * (s[0] - 1) + (s[1] == "down")] for s in verdicts}, "Bond"
+    else:
+        drawn, verdicts = picture(re.sub(r":1\]", "]", part["tap"])), judge_atoms(part["tap"], part["every"])
+        spots, noun = {i: drawn["start"]["at"][i][:2] for i in verdicts}, "Carbon"
+    return dict(tap=dict(mol=drawn, spots=list(spots.values()), right=[n for n, s in enumerate(spots) if verdicts[s] is None],
+                         why=[verdicts[s] for s in spots], one=part.get("one", False), noun=noun))
+
+
 def check_part(where, part):
+    if "tap" in part or "turn" in part:
+        return check_spots(where, part)
     right = [c for c, why in part["choices"] if why is None]
     assert len(right) == 1, f"{where}: {len(right)} right answers"
-    names = [same(c) if part.get("drawn") else c for c, _ in part["choices"]]
+    names = [same(c) if part.get("drawn") and isinstance(c, str) else c for c, _ in part["choices"]]
     assert len(set(names)) == len(names) > 1, f"{where}: choices repeat, or there are too few"
     for smiles, wanted in part.get("labels", {}).items():
         assert wanted in label_of(smiles), f"{where}: {smiles} is {label_of(smiles)}, not {wanted}"
@@ -460,17 +564,21 @@ def check_rule(where, start, names, product):
 def export_question(question):
     parts, proven = [], 0
     for n, part in enumerate(question["parts"]):
-        proven += check_part(f"{question['id']} {n + 1}", part)
+        proven += bool(check_part(f"{question['id']} {n + 1}", part))
+        if "tap" in part or "turn" in part:
+            parts.append(dict(ask=part["ask"], because=part["because"], show=[picture(s) for s in part.get("show", [])], choices=[], **export_spots(part)))
+            continue
         drawn = part.get("drawn", False)
         to = part.get("to")
-        like = laid_out(unmarked(part["show"][0])) if "show" in part else None
+        first = unmarked(part.get("show", [None])[0])
+        like = laid_out(first) if isinstance(first, (str, Drawn)) else None
         parts.append(dict(
             ask=part["ask"], because=part["because"], fixed=part.get("fixed", False), over=part.get("over"),
-            show=[picture(s) for s in part.get("show", [])], to=to if to in (None, "?") else [picture(t, like) for t in ([to] if isinstance(to, str) else to)],
+            show=[picture(s) for s in part.get("show", [])], apart=part.get("apart", False), to=to if to in (None, "?") else [picture(t, like) for t in ([to] if isinstance(to, str) else to)],
             choices=[dict(why=why, **{"mol" if drawn else "text": picture(c, like) if drawn else c})
                      for c, why in part["choices"]],
         ))
-    checked = proven + sum("rule" in p or "fact" in p for p in question["parts"] if "proof" not in p)
+    checked = proven + sum(bool({"rule", "fact", "tap", "turn"} & set(p)) for p in question["parts"] if "proof" not in p)
     print(f"{question['id']:20} {len(parts)} question(s), {checked} checked")
     return dict(parts=parts, **{k: question[k] for k in ("kind", "chapter", "id", "title")})
 
@@ -512,11 +620,12 @@ def export_naming(group):
 if __name__ == "__main__":
     chapters = [dict(course=course, id=id, title=title, about=about)
                 for course, group in CHAPTERS for id, title, about in group]
-    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS + BASICS + QUESTIONS + SYNTHESIS]
+    questions = BASICS + ALKANES + STEREO + QUESTIONS + SYNTHESIS
+    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS + questions]
     assert len(ids) == len(set(ids)) and not known & set(ids), "every id must be different"
-    for problem in PROBLEMS + BASICS + QUESTIONS + SYNTHESIS:
+    for problem in PROBLEMS + questions:
         assert problem["chapter"] in known, f"{problem['id']}: no chapter called {problem['chapter']}"
-    puzzles = [export(problem) for problem in PROBLEMS] + [export_question(question) for question in BASICS + QUESTIONS + SYNTHESIS]
+    puzzles = [export(problem) for problem in PROBLEMS] + [export_question(question) for question in questions]
     reagents = [dict(title=title, items=[export_reagent(reagent, known, ids) for reagent in group]) for title, group in REAGENTS]
     check_names()
     naming = [export_naming(group) for group in NAMING]
