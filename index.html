@@ -19,10 +19,10 @@ svg text{font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:500}
 h1,h2,p{margin:0;text-wrap:balance}
 button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--pair);outline-offset:2px}
-#home,#chapter,#quiz{height:100%;overflow-y:auto;padding:32px 16px 40px}
-#chapter,#quiz{padding-top:4px}
-:is(#home,#chapter)>*{max-width:1000px;margin-inline:auto}
-#home h1,#chapter h1{font-size:34px;line-height:1.1;font-weight:600}
+#home,#chapter,#quiz,#mixer,#learn,#namer{height:100%;overflow-y:auto;padding:32px 16px 40px}
+#chapter,#quiz,#mixer,#learn,#namer{padding-top:4px}
+:is(#home,#chapter)>*,#sheet.wide{max-width:1000px;margin-inline:auto}
+:is(#home,#chapter,#mixer,#learn) h1{font-size:34px;line-height:1.1;font-weight:600}
 #home>p,#about{color:var(--quiet);margin-top:8px}
 #home>#score{color:var(--arrow)}
 #contents h2{font-size:22px;font-weight:600;margin:32px 0 6px}
@@ -50,7 +50,7 @@ header{padding:4px 20px 0;text-align:center}
 header h1{font-size:26px;line-height:1.15;font-weight:600;margin-bottom:4px}
 header p{color:var(--quiet)}
 #up{display:block;width:100%;text-align:left}
-#up,#back,#leave{background:none;color:var(--quiet);min-height:44px;padding:0;font-size:16px}
+#up,#back,#leave,.top{background:none;color:var(--quiet);min-height:44px;padding:0;font-size:16px}
 #back{align-self:flex-start;padding:0 16px}
 #chapter h1{margin-top:8px}
 #say{min-height:62px;padding:12px 20px 0;text-align:center;font-weight:500}
@@ -90,11 +90,63 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 #because{margin-top:18px;min-height:1.45em}
 #because b{color:var(--arrow);font-weight:600}
 #onward{display:block;width:100%;min-height:52px;margin-top:18px;border-radius:14px;background:var(--arrow);color:#1b1500;font-weight:600}
+.top{display:block;width:100%;text-align:left}
+.lead{color:var(--quiet);margin-top:8px}
+.big{display:block;width:100%;min-height:52px;border-radius:14px;background:var(--arrow);color:#1b1500;font:600 17px/52px Inter,"Helvetica Neue",Arial,sans-serif;text-align:center;text-decoration:none;padding:0 16px}
+.big:disabled{background:var(--panel);color:#7d8797;cursor:default}
+#home>#mix{max-width:320px;margin:20px 0 0 max(0px,calc((100% - 1000px)/2))}
+#contents .plain li>*{grid-template-columns:minmax(0,1fr) auto}
+#contents .plain small{grid-column:1/-1}
+#mixer>*,#sheet,#learn>.top{max-width:640px;margin-inline:auto}
+#sheet.wide,#learn.wide>.top{max-width:1000px}
+#mixer h2,#sheet h2{font-size:18px;font-weight:600;margin:28px auto 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--panel);border:2px solid #2E3644;font-size:16px}
+.chips button[aria-pressed=true]{border-color:var(--arrow);color:var(--arrow)}
+.dock{position:sticky;bottom:-40px;padding:24px 0 16px;background:linear-gradient(transparent,var(--bg) 24px)}
+#sheet p{text-wrap:pretty}
+#sheet .full{color:var(--quiet);font-size:18px;margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.tags span{border:1px solid #3A4456;border-radius:14px;padding:2px 12px;font-size:15px;color:var(--pair)}
+#sheet ul,#sheet ol.rules{margin:0;padding-left:1.3em}
+#sheet li+li{margin-top:6px}
+.use{background:var(--panel);border-radius:18px;padding:16px 18px}
+.use+.use{margin-top:12px}
+.use p{margin-top:12px}
+.use small{display:block;font-size:15px;color:var(--quiet);margin-top:2px}
+#sheet a:not(.big){color:var(--pair)}
+#sheet .tries{display:flex;flex-wrap:wrap;gap:8px}
+#sheet .tries a{padding:10px 16px;border-radius:14px;background:var(--panel);text-decoration:none}
+#sheet .big{margin-top:28px}
+#find{width:100%;margin-top:16px}
+#find,#typed{height:52px;padding:0 16px;border-radius:14px;border:2px solid #2E3644;background:var(--panel);color:var(--ink);font:17px Inter,"Helvetica Neue",Arial,sans-serif}
+#find::placeholder,#typed::placeholder{color:#8d97a8}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+#sheet .rows a{display:block;background:var(--panel);border-radius:14px;padding:12px 16px;color:inherit;text-decoration:none}
+#sheet .rows a:hover{background:#222936}
+.rows b{display:block;font-size:18px;font-weight:600}
+.rows small{display:block;font-size:15px;color:var(--quiet)}
+.rows u{display:block;text-decoration:none;font-size:15px;color:var(--pair)}
+#namer>*{max-width:560px;margin-inline:auto}
+#namer header{padding:0;margin-top:4px}
+#molecule{display:flex;align-items:center;justify-content:center;min-height:190px;padding:12px 0}
+#reply{display:flex;gap:10px}
+#typed{flex:1}
+#reply button{min-height:52px;padding:0 20px;border-radius:14px;background:var(--arrow);color:#1b1500;font-weight:600}
+#typed:disabled{opacity:1;border-color:var(--arrow)}
+#verdict{margin-top:14px}
+#verdict b{color:var(--arrow);font-weight:600}
+#verdict .off{color:var(--wrong)}
+#verdict p+p{margin-top:8px}
+#tellme{display:block;background:none;color:var(--quiet);min-height:44px;padding:0;margin-top:8px}
+#namer .big{margin-top:18px}
+#choices button{white-space:pre-line}
 </style></head><body>
 <main id="home">
 <h1>Mechanism practice</h1>
 <p>Organic chemistry, chapter by chapter. Draw the arrows and watch the reaction happen, pick reagents and products, and plan syntheses.</p>
 <p id="score"></p>
+<a id="mix" class="big" href="#shuffle">Shuffle problems</a>
 <div id="contents"></div>
 </main>
 <main id="chapter" hidden>
@@ -113,6 +165,27 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <button id="again" hidden>Start over</button><button id="replay" hidden>Replay</button><button id="next" class="go" hidden>Next puzzle</button>
 </footer>
 </main>
+<main id="mixer" hidden>
+<button id="unmix" class="top">‹ Home</button>
+<h1>Shuffle</h1>
+<p class="lead">Get random problems. Pick as many chapters and types as you like, or leave a row empty to include everything.</p>
+<h2>Type</h2><div id="kinds" class="chips"></div>
+<div id="places"></div>
+<div class="dock"><button id="deal" class="big"></button></div>
+</main>
+<main id="learn" hidden>
+<button id="unlearn" class="top"></button>
+<div id="sheet"></div>
+</main>
+<main id="namer" hidden>
+<button id="unname" class="top"></button>
+<header><h1>Name this molecule</h1><p id="which"></p></header>
+<div id="molecule"></div>
+<form id="reply"><input id="typed" aria-label="Name of the molecule" placeholder="Type its name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button>Check</button></form>
+<div id="verdict" aria-live="polite"></div>
+<button id="tellme">Show the name</button>
+<button id="onname" class="big" hidden></button>
+</main>
 <main id="quiz" hidden>
 <button id="leave">‹ Chapter</button>
 <header><h1 id="topic"></h1><p id="count"></p></header>
@@ -122,7 +195,7 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <p id="because" aria-live="polite"></p>
 <button id="onward" hidden></button>
 </main>
-<script src="puzzles.js?v=0603ccd8"></script>
+<script src="puzzles.js?v=48fce703"></script>
 <script>
 {
 // ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
@@ -495,11 +568,11 @@ function press(id,act){const b=$(id);
   b.addEventListener('click',act);   // keyboard and VoiceOver
 }
 // The click that trails a press must not land on whatever the press just put on screen.
-addEventListener('click',e=>{if(e.detail&&performance.now()-pressed<600){e.preventDefault();e.stopPropagation()}},true);
+addEventListener('click',e=>{if(e.detail&&performance.now()-pressed<600){pressed=-1e9;e.preventDefault();e.stopPropagation()}},true);
 press('undo',()=>{armed=null;arrows.pop();arrows.forEach(a=>a.wrong=false);prompt();buttons();render()});
 press('clear',wipe);press('check',check);press('again',restart);press('replay',replay);
-press('back',()=>go(P.chapter));press('up',()=>go(''));
-press('next',()=>go((after(P)||{id:P.chapter}).id));
+press('back',()=>go(backFrom(P)));press('up',()=>go(''));
+press('next',()=>go(onward(P)));
 
 // ---- Multiple-choice problems ----
 let Q=null, part=0;
@@ -514,11 +587,11 @@ function stills(mols,W,H,most=34){
 function scheme(q,W,H){
   const mols=[...q.show,...(q.to&&q.to!=='?'?[q.to]:[])];
   if(!mols.length) return {html:'',tall:false};
-  const flow=q.over?Math.max(74,Math.min(130,q.over.length*8+12)):0,room=W-flow-(q.over?20:0)-(q.to==='?'?80:0)-20*mols.length;
+  const lines=(q.over||'').split('  '),flow=q.over?Math.max(74,Math.min(150,Math.max(...lines.map(t=>t.length))*8+12)):0,room=W-flow-(q.over?20:0)-(q.to==='?'?80:0)-20*mols.length;
   const wide=mols.reduce((t,m)=>{const v=view(m,W,H,false);return t+(W-20)/v.S0x},0);
   let d=stills(mols,W,H,Math.min(34,room/wide)),tall=false;
   if(q.over&&d.S<22&&H>140){const t=stills(mols,W,H);if(t.S>d.S*1.15){d=t;tall=true}}
-  const over=q.over?`<div class="flow">${q.over}</div>`:'';
+  const over=q.over?`<div class="flow">${lines.join('<br>')}</div>`:'';
   return {tall,html:d.html.slice(0,q.show.length).join('')+over+(q.to==='?'?'<div class="unknown">?</div>':d.html.slice(q.show.length).join(''))};
 }
 function shuffled(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -531,7 +604,7 @@ function pose(){
   const pics=drawn?stills(list.map(c=>c.mol),(W-10)/2-20,130).html:[];
   box.className=drawn?'drawn':'';box.replaceChildren(...list.map((c,i)=>{
     const b=document.createElement('button');
-    if(drawn) b.innerHTML=pics[i];else b.textContent=c.text;
+    if(drawn) b.innerHTML=pics[i];else b.textContent=c.text.replaceAll('  ','\n');
     b.addEventListener('click',()=>answer(b,c));return b}));
   $('because').textContent='';$('onward').hidden=true;$('quiz').scrollTop=0;
 }
@@ -542,48 +615,159 @@ function answer(b,c){
   b.className='yes';for(const o of $('choices').children) o.disabled=true;
   const last=part+1===Q.parts.length;if(last) remember(Q.id);
   $('because').innerHTML='<b>Right.</b> ';$('because').append(Q.parts[part].because);
-  $('onward').textContent=!last?'Next question':after(Q)?'Next problem':'Back to chapter';$('onward').hidden=false;
+  $('onward').textContent=last?onwardWords(Q):'Next question';$('onward').hidden=false;
   $('quiz').scrollTop=1e6;
 }
-$('onward').addEventListener('click',()=>{if(part+1<Q.parts.length){part++;pose()}else go((after(Q)||{id:Q.chapter}).id)});
-$('leave').addEventListener('click',()=>go(Q.chapter));
+$('onward').addEventListener('click',()=>{if(part+1<Q.parts.length){part++;pose()}else go(onward(Q))});
+$('leave').addEventListener('click',()=>go(backFrom(Q)));
 
 // ---- Pages ----
 let doneList=[];try{doneList=JSON.parse(localStorage.getItem('mechanisms-done'))||[]}catch{}
 function remember(id){if(!doneList.includes(id))doneList.push(id);try{localStorage.setItem('mechanisms-done',JSON.stringify(doneList))}catch{}}
 // The kinds of problem a chapter can hold, in the order they are shown. Kinds with no problems are left out.
 const KINDS={concept:'Concepts',reagent:'Pick the reagent',product:'Pick the product',mechanism:'Mechanisms',synthesis:'Synthesis'};
-const inside=id=>Object.keys(KINDS).flatMap(k=>PUZZLES.filter(p=>p.chapter===id&&p.kind===k)), solvedIn=list=>list.filter(p=>doneList.includes(p.id)).length;
-const after=p=>{const list=inside(p.chapter);return list[list.indexOf(p)+1]};
+// The Synthesis section also lists the short routes that belong to a chapter.
+const belongs=(p,id)=>p.chapter===id||id==='short-routes'&&p.kind==='synthesis'&&p.parts.length<3;
+const inside=id=>Object.keys(KINDS).flatMap(k=>PUZZLES.filter(p=>belongs(p,id)&&p.kind===k)), solvedIn=list=>list.filter(p=>doneList.includes(p.id)).length;
+const chapterOf=id=>CHAPTERS.find(c=>c.id===id), courses=[...new Set(CHAPTERS.map(c=>c.course))];
+const numbered=CHAPTERS.filter(c=>c.course!=='Synthesis'), number=c=>numbered.includes(c)?numbered.indexOf(c)+1:'';
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
+
+// A deck is a list of pages to go through: a shuffle, or molecules to name. It is kept if the page reloads.
+let deck=null, visited=null;                                   // visited = the chapter page you came from
+try{deck=JSON.parse(sessionStorage.getItem('deck'))}catch{}
+function setDeck(d){deck=d;try{sessionStorage.setItem('deck',JSON.stringify(d))}catch{}}
+const inDeck=id=>!!deck&&deck.ids.includes(id);
+const home=p=>visited&&belongs(p,visited)?visited:p.chapter;
+const after=p=>{const list=inside(home(p));return list[list.indexOf(p)+1]};
+const nextIn=id=>deck.ids[deck.ids.indexOf(id)+1];
+const backFrom=p=>inDeck(p.id)?deck.from:home(p);
+const onward=p=>inDeck(p.id)?nextIn(p.id)||deck.from:(after(p)||{id:home(p)}).id;
+const onwardWords=p=>inDeck(p.id)?nextIn(p.id)?'Next random problem':'Shuffle again':after(p)?'Next problem':'Back to chapter';
+const backWords=p=>inDeck(p.id)?`‹ Shuffle · ${deck.ids.indexOf(p.id)+1} of ${deck.ids.length}`:'‹ '+chapterOf(home(p)).title;
+
+const NAMES=NAMING.flatMap(g=>g.items), named=list=>list.filter(m=>doneList.includes('name-'+m.id)).length;
+const progress=(n,all,word)=>n===all?'All done':n?`${n} of ${all} done`:plural(all,word);
 function contents(){
-  const row=(c,i)=>{const list=inside(c.id),n=solvedIn(list),words=!list.length?'Coming soon':n===list.length?'All solved':n?`${n} of ${list.length} solved`:list.length+(list.length>1?' problems':' problem');
-    const text=`<i>${i+1}</i><b>${c.title}</b><u>${words}</u><small>${c.about}</small>`;
-    return `<li class="${!list.length?'empty':n===list.length?'done':''}">${list.length?`<a href="#${c.id}">${text}</a>`:`<div>${text}</div>`}</li>`};
-  $('contents').innerHTML=[...new Set(CHAPTERS.map(c=>c.course))].map(t=>`<h2>${t}</h2><ol>${CHAPTERS.map((c,i)=>c.course===t?row(c,i):'').join('')}</ol>`).join('');
+  const line=(id,n,title,about,words,look)=>{const text=`${n?`<i>${n}</i>`:''}<b>${title}</b><u>${words}</u><small>${about}</small>`;
+    return `<li class="${look}">${look==='empty'?`<div>${text}</div>`:`<a href="#${id}">${text}</a>`}</li>`};
+  const row=c=>{const list=inside(c.id),n=solvedIn(list),words=!list.length?'Coming soon':n===list.length?'All solved':n?`${n} of ${list.length} solved`:plural(list.length,'problem');
+    return line(c.id,number(c),c.title,c.about,words,!list.length?'empty':n===list.length?'done':'')};
+  const learn=line('reagents','','Reagents','What each one does, and where it is used',plural(REAGENTS.flatMap(g=>g.items).length,'reagent'),'')
+    +line('naming','','Nomenclature','See a molecule, then name it',progress(named(NAMES),NAMES.length,'molecule'),named(NAMES)===NAMES.length?'done':'');
+  $('contents').innerHTML=`<h2>Learn</h2><ol class="plain">${learn}</ol>`+courses.map(t=>`<h2>${t}</h2><ol class="${t==='Synthesis'?'plain':''}">${CHAPTERS.filter(c=>c.course===t).map(row).join('')}</ol>`).join('');
   $('score').textContent=`${solvedIn(PUZZLES)} of ${PUZZLES.length} problems solved`;
 }
 function chapter(c){
   const solved=p=>doneList.includes(p.id)?'<p><b>Solved</b></p>':'';
   const card=p=>{
     if(p.kind!=='mechanism'){const q=p.parts[0],f=p.kind==='concept'?'':scheme({...q,to:q.to==='?'?null:q.to},280,120).html;
-      return `<a href="#${p.id}" class="${f?'':'plain'}">${f?`<div class="scheme" aria-hidden="true">${f}</div>`:''}<h3>${p.title}</h3><p>${p.parts.length>1?p.parts.length+' questions':q.ask}</p>${solved(p)}</a>`}
+      return `<a href="#${p.id}" class="${f?'':'plain'}">${f?`<div class="scheme" aria-hidden="true">${f}</div>`:''}<h3>${p.title}</h3><p>${p.parts.length>1?plural(p.parts.length,p.kind==='synthesis'?'step':'question'):q.ask}</p>${solved(p)}</a>`}
     V=view(p,300,150,false);
     return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p><p class="flask">${p.reagents}</p>${solved(p)}</a>`};
-  $('name').textContent=`${CHAPTERS.indexOf(c)+1}. ${c.title}`;$('about').textContent=c.about;
-  $('list').innerHTML=Object.keys(KINDS).map(k=>{const list=inside(c.id).filter(p=>p.kind===k);
-    return list.length?`<section><h2>${KINDS[k]}</h2>${list.map(card).join('')}</section>`:''}).join('');
+  $('name').textContent=(number(c)?number(c)+'. ':'')+c.title;$('about').textContent=c.about;
+  const kinds=Object.keys(KINDS).filter(k=>inside(c.id).some(p=>p.kind===k));
+  $('list').innerHTML=kinds.map(k=>`<section>${number(c)?`<h2>${KINDS[k]}</h2>`:''}${inside(c.id).filter(p=>p.kind===k).map(card).join('')}</section>`).join('');
 }
+
+// ---- Shuffle ----
+let pick={kinds:[],places:[]};try{pick=JSON.parse(localStorage.getItem('shuffle'))||pick}catch{}
+const chosen=()=>PUZZLES.filter(p=>(!pick.kinds.length||pick.kinds.includes(p.kind))&&(!pick.places.length||pick.places.some(id=>belongs(p,id))));
+function mixer(){
+  const chip=(row,id,text)=>`<button data-row="${row}" data-id="${id}" aria-pressed="${pick[row].includes(id)}">${text}</button>`;
+  $('kinds').innerHTML=Object.keys(KINDS).map(k=>chip('kinds',k,KINDS[k])).join('');
+  $('places').innerHTML=courses.map(t=>{const list=CHAPTERS.filter(c=>c.course===t&&inside(c.id).length);
+    return list.length?`<h2>${t}</h2><div class="chips">${list.map(c=>chip('places',c.id,c.title)).join('')}</div>`:''}).join('');
+  count();
+}
+function count(){const n=chosen().length;$('deal').disabled=!n;$('deal').textContent=n?`Shuffle ${plural(n,'problem')}`:'No problems like that yet'}
+$('mixer').addEventListener('click',e=>{const b=e.target.closest('[data-row]');if(!b)return;
+  const {row,id}=b.dataset,on=!pick[row].includes(id);pick[row]=on?[...pick[row],id]:pick[row].filter(x=>x!==id);
+  b.setAttribute('aria-pressed',on);try{localStorage.setItem('shuffle',JSON.stringify(pick))}catch{}count()});
+$('deal').addEventListener('click',()=>{setDeck({from:'shuffle',ids:shuffled(chosen().map(p=>p.id))});go(deck.ids[0])});
+$('unmix').addEventListener('click',()=>go(''));
+
+// ---- Learn ----
+const reagents=REAGENTS.flatMap(g=>g.items);
+let up='';                                                      // where the Learn page's back button goes
+function learn(html,back,words,wide){up=back;$('unlearn').textContent='‹ '+words;$('sheet').innerHTML=html;$('sheet').className=$('learn').className=wide?'wide':'';$('learn').scrollTop=0}
+$('unlearn').addEventListener('click',()=>go(up));
+function reagentList(){
+  learn(`<h1>Reagents</h1><p class="lead">What each reagent is like, and what it’s for.</p><input id="find" type="search" aria-label="Search reagents" placeholder="Search, such as base or NaOH" autocapitalize="none" autocorrect="off" spellcheck="false"><div id="found"></div>`,'','Home',true);
+  const plain=t=>t.toLowerCase().replace(/[₀-₉]/g,d=>'₀₁₂₃₄₅₆₇₈₉'.indexOf(d));
+  const text=m=>plain([m.name,m.full,m.about,...m.tags,...m.traits,...m.uses.map(u=>u.note+' '+u.over)].join(' '));
+  const fill=()=>{const want=plain($('find').value).split(/\s+/).filter(Boolean);
+    const html=REAGENTS.map(g=>{const list=g.items.filter(m=>want.every(w=>text(m).includes(w)||plain(g.title).includes(w)));
+      return list.length?`<h2>${g.title}</h2><div class="rows">${list.map(m=>`<a href="#reagent-${m.id}"><b>${m.name}</b><small>${m.full}</small><u>${m.tags.join(' · ')}</u></a>`).join('')}</div>`:''}).join('');
+    $('found').innerHTML=html||'<p class="lead">No reagent matches that.</p>'};
+  $('find').addEventListener('input',fill);fill();
+}
+function reagent(m){
+  const W=Math.min(innerWidth-32,640)-36,next=reagents[reagents.indexOf(m)+1];
+  const use=u=>{const f=scheme(u,W,150),c=chapterOf(u.chapter),t=c.title;
+    return `<div class="use"><div class="scheme${f.tall?' tall':''}">${f.html}</div><p>${u.note}</p><small>${inside(c.id).length?`<a href="#${c.id}">${t}</a>`:t}</small></div>`};
+  learn(`<h1>${m.name}</h1><p class="full">${m.full}</p><div class="tags">${m.tags.map(t=>`<span>${t}</span>`).join('')}</div><p>${m.about}</p>
+<h2>Good to know</h2><ul>${m.traits.map(t=>`<li>${t}</li>`).join('')}</ul>
+<h2>Where it’s used</h2>${m.uses.map(use).join('')}
+<h2>Watch out</h2><p>${m.watch}</p>
+${m.practice.length?`<h2>Practice it</h2><div class="tries">${m.practice.map(id=>`<a href="#${id}">${PUZZLES.find(p=>p.id===id).title}</a>`).join('')}</div>`:''}
+${next?`<a class="big" href="#reagent-${next.id}">Next: ${next.name}</a>`:''}`,'reagents','Reagents');
+}
+function namingList(){
+  learn(`<h1>Nomenclature</h1><p class="lead">Read the rules for a family, then name its molecules. Common names count too.</p><a class="big" href="#naming-mixed">Mix all ${NAMES.length} molecules</a>
+<h2>Families</h2><div class="rows">${NAMING.map(g=>`<a href="#${g.id}"><b>${g.title}</b><u>${progress(named(g.items),g.items.length,'molecule')}</u></a>`).join('')}</div>`,'','Home');
+}
+function namingRules(g){
+  learn(`<h1>${g.title}</h1><h2>The rules</h2><ol class="rules">${g.rules.map(t=>`<li>${t}</li>`).join('')}</ol><button class="big" id="begin">Name ${plural(g.items.length,'molecule')}</button>`,'naming','Nomenclature');
+  $('begin').addEventListener('click',()=>nameAll(g.id,g.items));
+}
+function nameAll(from,items){setDeck({from,ids:items.map(m=>'name-'+m.id)});go(deck.ids[0])}
+let M=null, tries=0;
+const tidy=t=>t.toLowerCase().replace(/[‐-―−\-\s()[\]]/g,'').replace(/[.;]/g,',').replace(/^t(?=but)/,'tert');
+const bare=t=>t.replace(/^(\([^)]*\)|cis|trans)-/,'');          // the name without E, Z, R, S, cis or trans
+function namer(m){
+  M=m;tries=0;const id='name-'+m.id,group=NAMING.find(g=>g.items.includes(m));
+  if(!inDeck(id)) setDeck({from:group.id,ids:group.items.map(x=>'name-'+x.id)});
+  $('unname').textContent='‹ '+(deck.from==='naming'?'Nomenclature':group.title);
+  $('which').textContent=`${deck.ids.indexOf(id)+1} of ${deck.ids.length}`;
+  $('molecule').innerHTML=stills([m.mol],Math.min(innerWidth-32,560),220,46).html[0].replace('Structure 1','The molecule to name');
+  $('typed').value='';$('typed').disabled=false;$('reply').lastChild.hidden=$('tellme').hidden=false;$('onname').hidden=true;$('verdict').innerHTML='';
+  $('namer').scrollTop=0;if(matchMedia('(hover:hover)').matches)$('typed').focus();
+}
+function reveal(right){
+  const [first,...rest]=M.names,mine=M.names.find(n=>tidy(n)===tidy($('typed').value));
+  if(right) remember('name-'+M.id);else $('typed').value='';
+  const others=[...new Set(rest.filter(n=>n!==mine))];
+  $('verdict').innerHTML=`<p>${right?'<b>Right.</b> ':''}${mine&&mine!==first?`This is also called <b>${first}</b>.`:right?'':`This is <b>${first}</b>.`} ${M.how}</p>${others.length?`<p>Also accepted: ${others.join(', ')}</p>`:''}`;
+  $('typed').disabled=true;$('reply').lastChild.hidden=$('tellme').hidden=true;
+  $('onname').textContent=nextIn('name-'+M.id)?'Next molecule':'Done';$('onname').hidden=false;$('namer').scrollTop=1e6;
+}
+$('reply').addEventListener('submit',e=>{e.preventDefault();const mine=tidy($('typed').value);if(!mine||$('typed').disabled)return;
+  if(M.names.some(n=>tidy(n)===mine)){$('typed').blur();reveal(true);return}
+  const bases=M.names.filter(n=>bare(n)!==n).map(n=>tidy(bare(n))),near=bases.includes(mine)?'The rest is right. Now add the label at the front, such as cis, E or R.':bases.some(b=>mine.endsWith(b))?'The rest is right, but check the label at the front.':'';
+  $('verdict').innerHTML=`<p class="off">${near||(tries++?'Still not it.':'Not quite.')}</p>${near?'':`<p>${M.hint}</p>`}`;
+});
+$('tellme').addEventListener('click',()=>reveal(false));
+$('onname').addEventListener('click',()=>go(nextIn('name-'+M.id)||deck.from));
+$('unname').addEventListener('click',()=>go(deck.from));
+
 function fit(){const r=svg.getBoundingClientRect();if(!r.width||!r.height)return;V=view(P,r.width,r.height);
   svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);svg.dataset.view=[V.S,...V.mid];render()}
+function only(id){for(const m of document.querySelectorAll('main'))m.hidden=m.id!==id}
 function show(){
-  const id=location.hash.slice(1),p=PUZZLES.find(q=>q.id===id),c=!p&&CHAPTERS.find(q=>q.id===id&&inside(id).length);run++;
-  $('home').hidden=!!(p||c);$('chapter').hidden=!c;$('puzzle').hidden=p?.kind!=='mechanism';$('quiz').hidden=!p||p.kind==='mechanism';
-  if(c){chapter(c);$('chapter').scrollTop=0;return}
-  if(!p){contents();return}
-  if(p.kind!=='mechanism'){Q=p;part=0;$('topic').textContent=p.title;$('leave').textContent='‹ '+CHAPTERS.find(q=>q.id===p.chapter).title;pose();return}
+  const id=decodeURIComponent(location.hash.slice(1)),p=PUZZLES.find(q=>q.id===id),c=!p&&chapterOf(id);run++;
+  if(id==='naming-mixed'){setDeck({from:'naming',ids:shuffled(NAMES).map(m=>'name-'+m.id)});history.replaceState(null,'','#'+deck.ids[0]);show();return}
+  const m=id.startsWith('name-')&&NAMES.find(n=>'name-'+n.id===id),r=reagents.find(n=>'reagent-'+n.id===id),g=NAMING.find(n=>n.id===id);
+  if(m){only('namer');namer(m);return}
+  if(r||g||id==='reagents'||id==='naming'){only('learn');r?reagent(r):g?namingRules(g):id==='naming'?namingList():reagentList();return}
+  if(id==='shuffle'){only('mixer');mixer();$('mixer').scrollTop=0;return}
+  if(c&&inside(c.id).length){visited=c.id;setDeck(null);only('chapter');chapter(c);$('chapter').scrollTop=0;return}
+  if(!p){visited=null;setDeck(null);only('home');contents();return}
+  if(p.kind!=='mechanism'){only('quiz');Q=p;part=0;$('topic').textContent=p.title;$('leave').textContent=backWords(p);pose();return}
+  only('puzzle');
   P=p;$('title').textContent=p.title;$('task').textContent=p.task;$('flask').textContent='Reagents: '+p.reagents;svg.setAttribute('aria-label',p.title+': '+p.task);
-  $('back').textContent='‹ '+CHAPTERS.find(q=>q.id===p.chapter).title;
-  $('next').textContent=after(p)?'Next problem':'Back to chapter';
+  $('back').textContent=backWords(p);
+  $('next').textContent=onwardWords(p);
   restart();fit();
 }
 function go(id){if(id)location.hash=id;else{history.replaceState(null,'','#');show()}}

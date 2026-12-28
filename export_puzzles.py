@@ -1,4 +1,6 @@
-"""Writes puzzles.js from reactions.py and questions.py. Needs rdkit and numpy, not Manim.
+"""Writes puzzles.js from reactions.py, questions.py, synthesis.py and learn.py.
+
+Needs rdkit, numpy and py2opsin (which needs Java), but not Manim.
 
 Run: python export_puzzles.py path/to/visualchem/src puzzles.js
 
@@ -12,9 +14,11 @@ import math
 import re
 import sys
 import types
+import warnings
 from pathlib import Path
 
 import numpy as np
+from py2opsin import py2opsin
 
 sys.path.insert(0, sys.argv[1])
 
@@ -41,8 +45,11 @@ from rdkit.Geometry import Point2D  # noqa: E402
 from visualchem import Reaction, layout  # noqa: E402
 from visualchem.drawing import Mechanism  # noqa: E402
 
+from learn import NAMING, REAGENTS  # noqa: E402
 from questions import QUESTIONS  # noqa: E402
 from reactions import CHAPTERS, EQUIVALENT, PROBLEMS  # noqa: E402
+from rules import RULES  # noqa: E402
+from synthesis import SYNTHESIS  # noqa: E402
 
 
 def num(value):
@@ -403,7 +410,24 @@ def check_part(where, part):
         exact = any("@" in r for r in reactants)
         look = same if exact else flat
         assert look(wanted) in map(look, made), f"{where}: visualchem makes {made}, not {wanted}"
+    if "rule" in part:
+        check_rule(where, part["show"][0], part["rule"], part.get("answer") or part["to"])
     return "proof" in part
+
+
+def check_rule(where, start, names, product):
+    """Stop unless the rule turns the starting material into the product, wedges aside."""
+    found = {flat(start)}
+    for name in names.split(", then "):
+        rule, made = AllChem.ReactionFromSmarts(RULES[name]), set()
+        for smiles in found:
+            for results in rule.RunReactants([Chem.MolFromSmiles(smiles)]):
+                for mol in results:
+                    Chem.SanitizeMol(mol)
+                made.add(".".join(Chem.MolToSmiles(m) for m in results))
+        found = {flat(m) for m in made}
+    wanted = set(flat(product).split("."))
+    assert any(wanted <= set(m.split(".")) for m in found), f"{where}: {names} makes {found}, not {product}"
 
 
 def export_question(question):
@@ -423,17 +447,58 @@ def export_question(question):
     return dict(parts=parts, **{k: question[k] for k in ("kind", "chapter", "id", "title")})
 
 
+# The Learn section
+
+
+def export_reagent(reagent, chapters, problems):
+    where, uses = reagent["id"], []
+    for start, over, product, note, rule, chapter, *label in reagent["uses"]:
+        check_rule(where, start, rule, product)
+        assert not label or label[0] in label_of(product), f"{where}: {product} is {label_of(product)}, not {label[0]}"
+        assert label or not set("@/") & set(product), f"{where}: say whether {product} is cis, trans, R or S"
+        assert chapter in chapters, f"{where}: no chapter called {chapter}"
+        uses.append(dict(show=[picture(start)], over=over, to=picture(product, laid_out(start)), note=note, chapter=chapter))
+    practice = reagent.get("practice", [])
+    assert set(practice) <= set(problems), f"{where}: no problem called {set(practice) - set(problems)}"
+    return dict(uses=uses, practice=practice, **{k: reagent[k] for k in ("id", "name", "full", "tags", "about", "traits", "watch")})
+
+
+def check_names():
+    """Stop unless OPSIN turns every accepted name back into the molecule that is drawn."""
+    pairs = [(smiles, name) for group in NAMING for smiles, names, *_ in group["molecules"] for name in names]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        read = py2opsin([name for _, name in pairs], output_format="SMILES")
+    wrong = [f"{name} is {got or 'not a name'}, not {smiles}" for (smiles, name), got in zip(pairs, read)
+             if not got or same(got) != same(smiles)]
+    assert not wrong, "\n".join(wrong)
+    print(f"{len(pairs)} names for {sum(len(g['molecules']) for g in NAMING)} molecules agree with OPSIN")
+
+
+def export_naming(group):
+    items = [dict(id=re.sub(r"[^a-z0-9]+", "-", names[0].lower()).strip("-"), mol=picture(smiles), names=names, hint=hint, how=how)
+             for smiles, names, hint, how in group["molecules"]]
+    return dict(items=items, **{k: group[k] for k in ("id", "title", "rules")})
+
+
 if __name__ == "__main__":
     chapters = [dict(course=course, id=id, title=title, about=about)
                 for course, group in CHAPTERS for id, title, about in group]
-    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS + QUESTIONS]
+    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS + QUESTIONS + SYNTHESIS]
     assert len(ids) == len(set(ids)) and not known & set(ids), "every id must be different"
-    for problem in PROBLEMS + QUESTIONS:
+    for problem in PROBLEMS + QUESTIONS + SYNTHESIS:
         assert problem["chapter"] in known, f"{problem['id']}: no chapter called {problem['chapter']}"
-    puzzles = [export(problem) for problem in PROBLEMS] + [export_question(question) for question in QUESTIONS]
+    puzzles = [export(problem) for problem in PROBLEMS] + [export_question(question) for question in QUESTIONS + SYNTHESIS]
+    reagents = [dict(title=title, items=[export_reagent(reagent, known, ids) for reagent in group]) for title, group in REAGENTS]
+    check_names()
+    naming = [export_naming(group) for group in NAMING]
+    pages = [r["id"] for g in reagents for r in g["items"]] + [g["id"] for g in naming]
+    assert len(set(pages)) == len(pages), "every id must be different"
     contents = json.dumps(chapters, ensure_ascii=False)
     lines = ",\n".join(json.dumps(p, separators=(",", ":"), ensure_ascii=False) for p in puzzles)
-    text = f"// Made by export_puzzles.py. Edit reactions.py or questions.py instead.\nconst CHAPTERS={contents};\nconst PUZZLES=[\n{lines}\n];\n"
+    text = f"// Made by export_puzzles.py. Edit the .py files instead.\nconst CHAPTERS={contents};\nconst PUZZLES=[\n{lines}\n];\n"
+    for const, data in (("REAGENTS", reagents), ("NAMING", naming)):
+        text += f"const {const}={json.dumps(data, separators=(',', ':'), ensure_ascii=False)};\n"
     target = Path(sys.argv[2])
     target.write_text(text, encoding="utf-8")
     # Browsers keep old files for a while, so the page asks for this exact version.

@@ -18,6 +18,7 @@ Each part is a dict:
             unless the right answer (or ``to``, if the choices are words) is among the products.
   labels    optional {SMILES: "R", "S", "E", "Z", "cis" or "trans"} for each such word in the text.
             If a molecule has several stereocenters, "R" says that all of them are R.
+  rule      optional name of a rule in rules.py that must turn the first of ``show`` into the answer.
   answer    optional SMILES the proof must make, if it is neither the right choice nor ``to``.
 """
 
@@ -202,6 +203,7 @@ QUESTIONS = [
                       ("NaN₃", "OH is a poor leaving group, so azide can’t push it out yet."),
                       ("NaOH", "This would only take the hydrogen from some of the alcohol, and O⁻ is an even worse leaving group."),
                       ("H₂SO₄, heat", "Heating with strong acid would remove water and make alkenes.")],
+             rule="tosylate", answer=S_TOSYLATE,
              because="TsCl turns OH into a tosylate, which is an excellent leaving group. The C–O bond isn’t broken, so the "
                      "carbon stays S."),
         dict(ask="Here is the tosylate. What goes second?", show=[S_TOSYLATE], over="?", to=R_AZIDE, labels={S_TOSYLATE: "S", R_AZIDE: "R"},

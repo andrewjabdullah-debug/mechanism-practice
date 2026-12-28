@@ -18,8 +18,12 @@ Each problem is a dict:
   poses            optional atom positions for each state, in bond lengths, to suit a phone.
 """
 
-# (id, title, what it covers), in the order of a typical two-semester course
+# (id, title, what it covers). Organic Chemistry I and II are in the order of a typical two-semester course
 CHAPTERS = [
+    ("Synthesis", [
+        ("short-routes", "Short routes", "One or two steps"),
+        ("long-routes", "Longer routes", "Three steps or more"),
+    ]),
     ("Organic Chemistry I", [
         ("bonding", "Structure and bonding", "Lewis structures, hybridization and resonance"),
         ("acid-base", "Acids and bases", "pKa, and which way a proton moves"),

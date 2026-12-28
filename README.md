@@ -6,8 +6,12 @@ arrows are right, the reaction plays. It runs in any modern browser, with nothin
 **[Open the site](https://andrewjabdullah-debug.github.io/mechanism-practice/)**
 
 It follows the chapters of a two-semester organic chemistry course. Each chapter can hold five kinds of
-problem: concepts, pick the reagent, pick the product, mechanisms, and synthesis. There are 54 problems
+problem: concepts, pick the reagent, pick the product, mechanisms, and synthesis. There are 66 problems
 so far. Substitution (SN1 and SN2) and elimination (E1 and E2) have all five kinds.
+
+- **Shuffle** gives random problems from the chapters and types you pick.
+- **Synthesis** has routes of up to four steps that combine several chapters.
+- **Learn** has a guide to 40 reagents, and 62 molecules to name.
 
 ## Accuracy
 
@@ -25,6 +29,11 @@ For multiple-choice problems, the export
 - reads every finished drawing back into a structure and compares the two, and
 - makes sure exactly one choice is marked right.
 
+For the Learn section and the synthesis routes, the export
+
+- reads every accepted name with [OPSIN](https://github.com/dan2097/opsin) and compares it with the drawn molecule, and
+- runs a written rule for each reagent (`rules.py`) on the starting material and compares the product.
+
 Which product or mechanism is the *main* one, and the explanations, are written by hand. A chemistry
 instructor hasn't reviewed them yet.
 
@@ -36,11 +45,13 @@ Found a mistake? Please [open an issue](https://github.com/andrewjabdullah-debug
 
 - `index.html` is the whole site: the drawing, the checking and the animation.
 - `reactions.py` lists the chapters and the mechanisms in them.
-- `questions.py` lists the multiple-choice problems. These two are the files to edit.
+- `questions.py` lists the multiple-choice problems. 
+- `synthesis.py` lists the synthesis routes, and `rules.py` says what each reagent does.
+- `learn.py` holds the reagents guide and the molecules to name.
 - `export_puzzles.py` checks the problems and writes `puzzles.js`:
 
   ```
-  pip install rdkit numpy
+  pip install rdkit numpy py2opsin   # py2opsin needs Java
   python export_puzzles.py path/to/visualchem/src puzzles.js
   ```
 
