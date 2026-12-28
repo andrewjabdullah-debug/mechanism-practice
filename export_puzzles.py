@@ -1,9 +1,10 @@
-"""Writes puzzles.js from the reactions in reactions.py. Needs rdkit and numpy, not Manim.
+"""Writes puzzles.js from reactions.py and questions.py. Needs rdkit and numpy, not Manim.
 
 Run: python export_puzzles.py path/to/visualchem/src puzzles.js
 
 It stops with an error if any reaction gives products other than the ones written by hand, gains
 or loses charge, or puts too many electrons around an atom.
+Multiple-choice problems are checked too: see "Questions" below.
 """
 import hashlib
 import json
@@ -35,9 +36,12 @@ fonts.list_fonts = lambda: []
 sys.modules["manim"], sys.modules["manimpango"] = manim, fonts
 
 from rdkit import Chem  # noqa: E402
+from rdkit.Chem import AllChem, rdFMCS  # noqa: E402
+from rdkit.Geometry import Point2D  # noqa: E402
 from visualchem import Reaction, layout  # noqa: E402
 from visualchem.drawing import Mechanism  # noqa: E402
 
+from questions import QUESTIONS  # noqa: E402
 from reactions import CHAPTERS, EQUIVALENT, PROBLEMS  # noqa: E402
 
 
@@ -248,17 +252,188 @@ def export(puzzle):
     )
 
 
+# Questions
+
+
+def same(smiles):
+    return Chem.CanonSmiles(smiles)
+
+
+def label_of(smiles):
+    """R, S, E, Z, cis or trans, worked out from the structure."""
+    mol = Chem.MolFromSmiles(smiles)
+    Chem.rdCIPLabeler.AssignCIPLabels(mol)
+    centres = [a for a in mol.GetAtoms() if a.HasProp("_CIPCode")]
+    double = [b.GetProp("_CIPCode") for b in mol.GetBonds() if b.HasProp("_CIPCode")]
+    if double:
+        return {*double, *({"cis"} if double == ["Z"] else {"trans"})}
+    found = {a.GetProp("_CIPCode") for a in centres}
+    found = found if len(found) == 1 else set()
+    if len(centres) == 2 and all(a.IsInRing() for a in centres):
+        solid = Chem.AddHs(mol)
+        assert AllChem.EmbedMolecule(solid, randomSeed=7) == 0
+        xyz = solid.GetConformer().GetPositions()
+        ring = xyz[list(next(r for r in mol.GetRingInfo().AtomRings() if centres[0].GetIdx() in r))]
+        up = np.linalg.svd(ring - ring.mean(axis=0))[2][2]
+        # Compare each group with the hydrogen on its own carbon, so that a tilted ring doesn't matter.
+        sides = []
+        for a in centres:
+            group = next(n for n in a.GetNeighbors() if not n.IsInRing())
+            h = next(n for n in solid.GetAtomWithIdx(a.GetIdx()).GetNeighbors() if n.GetSymbol() == "H")
+            sides.append(np.dot(xyz[group.GetIdx()] - xyz[h.GetIdx()], up) > 0)
+        found = found | {"cis" if sides[0] == sides[1] else "trans"}
+    return found
+
+
+def laid_out(smiles, like=None):
+    """The molecule with flat positions. ``like`` is one already laid out, to lie the same way as."""
+    mol = Chem.MolFromSmiles(smiles)
+    # Only rings and stereocenters are hard to compare when they are turned.
+    if like is not None and (like.GetRingInfo().NumRings() or Chem.FindMolChiralCenters(like)):
+        shared = rdFMCS.FindMCS([like, mol], bondCompare=rdFMCS.BondCompare.CompareAny, ringMatchesRingOnly=True,
+                                completeRingsOnly=True).smartsString
+        core = Chem.MolFromSmarts(shared) if shared else None
+        if core and core.GetNumAtoms() > 2:
+            pairs = [list(zip(a, b)) for a in like.GetSubstructMatches(core, uniquify=False)
+                     for b in mol.GetSubstructMatches(core, uniquify=False)
+                     if not any(bond.GetBondTypeAsDouble() == 3 for i in b for bond in mol.GetAtomWithIdx(i).GetBonds())]
+
+            def agree(pair):  # how many atoms carry the same number of groups
+                return sum(like.GetAtomWithIdx(a).GetDegree() == mol.GetAtomWithIdx(b).GetDegree() for a, b in pair)
+
+            def shape(m, i):  # a carbon with four groups has different angles from one with three
+                return m.GetAtomWithIdx(i).GetDegree() == 4
+
+            pairs = [p for p in pairs if all(shape(like, a) == shape(mol, b) for a, b in p)]
+            for pair in sorted(pairs, key=agree, reverse=True)[:1]:
+                at = like.GetConformer().GetPositions()
+                AllChem.Compute2DCoords(mol, coordMap={b: Point2D(*at[a][:2]) for a, b in pair}, canonOrient=False)
+                xy = mol.GetConformer().GetPositions()
+                gaps = [np.linalg.norm(xy[i] - xy[j]) for i in range(len(xy)) for j in range(i)]
+                kept = Chem.MolFromMolBlock(Chem.MolToMolBlock(mol))
+                if min(gaps) > 1 and Chem.MolToSmiles(kept) == same(smiles):
+                    return mol
+        mol = Chem.MolFromSmiles(smiles)
+    AllChem.Compute2DCoords(mol)
+    xy = mol.GetConformer().GetPositions()
+    if len(xy) > 2 and np.ptp(xy[:, 1]) > np.ptp(xy[:, 0]):  # lying down fits a phone better
+        for i, (x, y, _) in enumerate(xy):
+            mol.GetConformer().SetAtomPosition(i, (-y, x, 0))
+    return mol
+
+
+def picture(smiles, like=None):
+    """A still drawing of one molecule, in the form the page uses for the start of a mechanism."""
+    mol = laid_out(smiles, like)
+    Chem.Kekulize(mol, clearAromaticFlags=True)
+    xy = mol.GetConformer().GetPositions()[:, :2] / 1.5
+    Chem.WedgeMolBonds(mol, mol.GetConformer())
+    centre = xy.mean(axis=0)
+    lone_carbon = sum(a.GetSymbol() == "C" for a in mol.GetAtoms()) == 1
+    atoms, bonds, charges, side, wedges = [], {}, {}, {}, {}
+    for i, atom in enumerate(mol.GetAtoms()):
+        near = [xy[n.GetIdx()] - xy[i] for n in atom.GetNeighbors()]
+        symbol, h = atom.GetSymbol(), atom.GetTotalNumHs()
+        shown = symbol != "C" or lone_carbon
+        beside = ["H", str(h) if h > 1 else ""] if shown and h else ["", ""]
+        atoms.append(dict(s=symbol, label=symbol if shown else None, beside=beside))
+        pull = sum(near) if near else np.array([-1.0, 0])
+        if shown and h:
+            side[str(i)] = [0, -1 if pull[1] > 0 else 1] if len(near) > 1 else [-1 if pull[0] > 0.05 else 1, 0]
+        if atom.GetFormalCharge():
+            away = [math.radians(d) for d in range(0, 360, 15)]
+            best = max(away, key=lambda t: min(np.linalg.norm(0.5 * np.array([math.cos(t), math.sin(t)]) - n) for n in near))
+            charges[str(i)] = [atom.GetFormalCharge(), num(best)]
+    for bond in mol.GetBonds():
+        a, b = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
+        along = xy[b] - xy[a]
+        ring = next((r for r in mol.GetRingInfo().AtomRings() if a in r and b in r), None)
+        if ring:
+            towards = xy[list(ring)].mean(axis=0) - xy[a]
+        else:
+            others = [n.GetIdx() for x in (a, b) for n in mol.GetAtomWithIdx(x).GetNeighbors() if n.GetIdx() not in (a, b)]
+            towards = sum((xy[n] - xy[a] for n in others), np.zeros(2)) if others else centre - xy[a]
+        crowded = 1 if along[0] * towards[1] - along[1] * towards[0] >= -1e-6 else -1
+        bonds[f"{a}-{b}"] = [bond.GetBondTypeAsDouble(), crowded]
+        way = {Chem.BondDir.BEGINWEDGE: 1, Chem.BondDir.BEGINDASH: -1}.get(bond.GetBondDir())
+        if way:
+            wedges[f"{a}-{b}"] = way
+    drawn = dict(atoms=atoms, enter={}, start=dict(
+        at=[[num(x), num(y), 0] for x, y in xy], bonds=bonds, pairs={}, charges=charges, side=side, wedges=wedges))
+    assert read_back(drawn) == same(smiles), f"{smiles} is drawn as {read_back(drawn)}"
+    return drawn
+
+
+def read_back(drawn):
+    """The SMILES of a finished drawing, read only from what the page is given."""
+    start, mol = drawn["start"], Chem.RWMol()
+    conformer = Chem.Conformer(len(drawn["atoms"]))
+    for i, (atom, (x, y, _)) in enumerate(zip(drawn["atoms"], start["at"])):
+        new = Chem.Atom(atom["s"])
+        new.SetFormalCharge(start["charges"].get(str(i), [0])[0])
+        if atom["label"]:
+            new.SetNumExplicitHs(int(atom["beside"][1] or 1) if atom["beside"][0] else 0)
+            new.SetNoImplicit(True)
+        mol.AddAtom(new)
+        conformer.SetAtomPosition(i, (x * 1.5, y * 1.5, 0))
+    for key, (order, _) in start["bonds"].items():
+        mol.AddBond(*map(int, key.split("-")), Chem.BondType.values[int(order)])
+        if key in start["wedges"]:
+            way = Chem.BondDir.BEGINWEDGE if start["wedges"][key] > 0 else Chem.BondDir.BEGINDASH
+            mol.GetBondWithIdx(mol.GetNumBonds() - 1).SetBondDir(way)
+    mol.AddConformer(conformer)
+    Chem.SanitizeMol(mol)
+    Chem.AssignChiralTypesFromBondDirs(mol)
+    Chem.DetectBondStereochemistry(mol)
+    Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
+    return same(Chem.MolToSmiles(mol))
+
+
+def check_part(where, part):
+    right = [c for c, why in part["choices"] if why is None]
+    assert len(right) == 1, f"{where}: {len(right)} right answers"
+    names = [same(c) if part.get("drawn") else c for c, _ in part["choices"]]
+    assert len(set(names)) == len(names) > 2, f"{where}: choices repeat, or there are too few"
+    for smiles, wanted in part.get("labels", {}).items():
+        assert wanted in label_of(smiles), f"{where}: {smiles} is {label_of(smiles)}, not {wanted}"
+    if "proof" in part:
+        reactants, steps = part["proof"]
+        wanted = part.get("answer") or (right[0] if part.get("drawn") else part["to"])
+        made = build(dict(reactants=reactants, title=where), [("", arrows) for arrows in steps]).products
+        exact = any("@" in r for r in reactants)
+        look = same if exact else flat
+        assert look(wanted) in map(look, made), f"{where}: visualchem makes {made}, not {wanted}"
+    return "proof" in part
+
+
+def export_question(question):
+    parts, proven = [], 0
+    for n, part in enumerate(question["parts"]):
+        proven += check_part(f"{question['id']} {n + 1}", part)
+        drawn = part.get("drawn", False)
+        to = part.get("to")
+        like = laid_out(part["show"][0]) if "show" in part else None
+        parts.append(dict(
+            ask=part["ask"], because=part["because"], fixed=part.get("fixed", False), over=part.get("over"),
+            show=[picture(s) for s in part.get("show", [])], to=to if to in (None, "?") else picture(to, like),
+            choices=[dict(why=why, **{"mol" if drawn else "text": picture(c, like) if drawn else c})
+                     for c, why in part["choices"]],
+        ))
+    print(f"{question['id']:20} {len(parts)} question(s), {proven} worked out by visualchem")
+    return dict(parts=parts, **{k: question[k] for k in ("kind", "chapter", "id", "title")})
+
+
 if __name__ == "__main__":
     chapters = [dict(course=course, id=id, title=title, about=about)
                 for course, group in CHAPTERS for id, title, about in group]
-    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS]
+    known, ids = {c["id"] for c in chapters}, [p["id"] for p in PROBLEMS + QUESTIONS]
     assert len(ids) == len(set(ids)) and not known & set(ids), "every id must be different"
-    for problem in PROBLEMS:
+    for problem in PROBLEMS + QUESTIONS:
         assert problem["chapter"] in known, f"{problem['id']}: no chapter called {problem['chapter']}"
-    puzzles = [export(problem) for problem in PROBLEMS]
+    puzzles = [export(problem) for problem in PROBLEMS] + [export_question(question) for question in QUESTIONS]
     contents = json.dumps(chapters, ensure_ascii=False)
     lines = ",\n".join(json.dumps(p, separators=(",", ":"), ensure_ascii=False) for p in puzzles)
-    text = f"// Made by export_puzzles.py. Edit reactions.py instead.\nconst CHAPTERS={contents};\nconst PUZZLES=[\n{lines}\n];\n"
+    text = f"// Made by export_puzzles.py. Edit reactions.py or questions.py instead.\nconst CHAPTERS={contents};\nconst PUZZLES=[\n{lines}\n];\n"
     target = Path(sys.argv[2])
     target.write_text(text, encoding="utf-8")
     # Browsers keep old files for a while, so the page asks for this exact version.

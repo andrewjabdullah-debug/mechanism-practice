@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Mechanism practice</title>
-<meta name="description" content="Practice organic chemistry mechanisms by drawing the arrows with your finger. Free, with nothing to install.">
+<meta name="description" content="Practice organic chemistry: draw mechanisms with your finger, pick reagents and products, and plan syntheses. Free, with nothing to install.">
 <meta property="og:title" content="Mechanism practice">
 <meta property="og:description" content="Draw the arrows. When they’re right, watch the reaction happen.">
 <meta name="theme-color" content="#11151C">
@@ -19,8 +19,8 @@ svg text{font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:500}
 h1,h2,p{margin:0;text-wrap:balance}
 button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--pair);outline-offset:2px}
-#home,#chapter{height:100%;overflow-y:auto;padding:32px 16px 40px}
-#chapter{padding-top:4px}
+#home,#chapter,#quiz{height:100%;overflow-y:auto;padding:32px 16px 40px}
+#chapter,#quiz{padding-top:4px}
 :is(#home,#chapter)>*{max-width:1000px;margin-inline:auto}
 #home h1,#chapter h1{font-size:34px;line-height:1.1;font-weight:600}
 #home>p,#about{color:var(--quiet);margin-top:8px}
@@ -40,7 +40,7 @@ button{font:500 17px Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);bo
 #list h2{grid-column:1/-1;font-size:22px;font-weight:600}
 #list a{display:block;background:var(--panel);border-radius:18px;padding:0 18px 16px;color:inherit;text-decoration:none}
 #list a:hover{background:#222936}
-#list svg{display:block;width:100%;height:150px}
+#list a>svg{display:block;width:100%;height:150px}
 #list h3{margin:0;font-size:19px;font-weight:600}
 #list p{color:var(--quiet);font-size:15px}
 #list b{color:var(--arrow);font-weight:500}
@@ -50,7 +50,7 @@ header{padding:4px 20px 0;text-align:center}
 header h1{font-size:26px;line-height:1.15;font-weight:600;margin-bottom:4px}
 header p{color:var(--quiet)}
 #up{display:block;width:100%;text-align:left}
-#up,#back{background:none;color:var(--quiet);min-height:44px;padding:0;font-size:16px}
+#up,#back,#leave{background:none;color:var(--quiet);min-height:44px;padding:0;font-size:16px}
 #back{align-self:flex-start;padding:0 16px}
 #chapter h1{margin-top:8px}
 #say{min-height:62px;padding:12px 20px 0;text-align:center;font-weight:500}
@@ -61,10 +61,39 @@ footer{display:flex;gap:10px;width:100%;max-width:520px;margin:0 auto;padding:8p
 footer button{flex:1;min-height:52px;border-radius:14px;background:#262D39;padding:0 6px}
 footer .go{flex:1.5;background:var(--arrow);color:#1b1500;font-weight:600}
 footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
+#list .plain{padding-top:16px}
+#quiz>*{max-width:560px;margin-inline:auto}
+#leave{display:block;width:100%;text-align:left}
+#quiz header{padding:0;margin-top:4px}
+#ask{font-size:19px;font-weight:500;text-align:center;margin-top:18px}
+.scheme{display:flex;align-items:center;justify-content:center;gap:10px}
+#scheme{margin-top:14px}
+.scheme svg,#choices svg{display:block;flex:none;max-width:100%}
+.scheme .flow{flex:none;color:var(--pair);font-size:15px;text-align:center;line-height:1.3}
+.scheme .flow::after{content:"";display:block;height:10px;min-width:64px;margin-top:4px;background:linear-gradient(var(--ink),var(--ink)) 0 50%/calc(100% - 8px) 2px no-repeat;border:0}
+.scheme .flow{position:relative}
+.scheme .flow::before{content:"";position:absolute;right:0;bottom:0;border:5px solid transparent;border-left:9px solid var(--ink);border-right:0}
+.scheme .unknown{font-size:40px;font-weight:600;color:var(--arrow);padding:0 20px}
+.scheme.tall{flex-direction:column}
+#list .scheme{height:130px;margin-bottom:4px}
+#choices{display:grid;gap:10px;margin-top:20px}
+#choices.drawn{grid-template-columns:repeat(2,minmax(0,1fr))}
+#choices button{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:54px;padding:12px 16px;border-radius:14px;background:var(--panel);border:2px solid #2E3644;text-align:left}
+#choices.drawn button{align-items:center;padding:8px}
+@media (hover:hover){#choices button:not(:disabled):hover{background:#222936}}
+#choices button:disabled{cursor:default;color:var(--ink)}
+#choices .no{border-color:var(--wrong);border-style:dashed}
+#choices .yes{border-color:var(--arrow)}
+#choices small{font-size:15px;line-height:1.4;font-weight:400;color:var(--wrong)}
+#choices.drawn .no{grid-column:1/-1}
+#choices.drawn small{text-align:center}
+#because{margin-top:18px;min-height:1.45em}
+#because b{color:var(--arrow);font-weight:600}
+#onward{display:block;width:100%;min-height:52px;margin-top:18px;border-radius:14px;background:var(--arrow);color:#1b1500;font-weight:600}
 </style></head><body>
 <main id="home">
 <h1>Mechanism practice</h1>
-<p>Organic chemistry, chapter by chapter. Draw the arrows. When they’re right, watch the reaction happen.</p>
+<p>Organic chemistry, chapter by chapter. Draw the arrows and watch the reaction happen, pick reagents and products, and plan syntheses.</p>
 <p id="score"></p>
 <div id="contents"></div>
 </main>
@@ -84,7 +113,16 @@ footer button:disabled{background:var(--panel);color:#7d8797;cursor:default}
 <button id="again" hidden>Start over</button><button id="replay" hidden>Replay</button><button id="next" class="go" hidden>Next puzzle</button>
 </footer>
 </main>
-<script src="puzzles.js?v=ef6c25c1"></script>
+<main id="quiz" hidden>
+<button id="leave">‹ Chapter</button>
+<header><h1 id="topic"></h1><p id="count"></p></header>
+<p id="ask"></p>
+<div id="scheme" class="scheme"></div>
+<div id="choices"></div>
+<p id="because" aria-live="polite"></p>
+<button id="onward" hidden></button>
+</main>
+<script src="puzzles.js?v=0603ccd8"></script>
 <script>
 {
 // ---- Small maths. Positions are in bond lengths, y up, as visualchem gives them ----
@@ -105,7 +143,7 @@ const COLOR={O:'#FF6B63',N:'#7AA2FF',F:'#7EE0A3',Cl:'#6FDB7C',Br:'#F0915A',I:'#C
 const WIDE={O:.35,C:.33,H:.335,Br:.47,Cl:.45,N:.35,I:.14,S:.31,P:.31,F:.29,B:.31,Mg:.68};           // letter widths in bond lengths
 
 // ---- The puzzle on screen ----
-let P=PUZZLES[0], stepNo=0, now=P.start;                       // now = atoms, bonds and pairs before this step
+let P=PUZZLES.find(p=>p.kind==='mechanism'), stepNo=0, now=P.start;                       // now = atoms, bonds and pairs before this step
 let V={W:390,H:480,S:86,mid:[0,0]};
 const at=p=>[V.W/2+(p[0]-V.mid[0])*V.S,V.H/2-(p[1]-V.mid[1])*V.S];
 const from=(x,y)=>[(x-V.W/2)/V.S+V.mid[0],(V.H/2-y)/V.S+V.mid[1]];
@@ -119,7 +157,8 @@ function view(p,W,H,all=true){                                 // room for every
     for(const a in s.charges) if(all||!waiting(p,a,0)) grow(add(s.at[a],unit(s.charges[a][1]),chargeReach(p,a)),.16);
   }
   if(all) for(const s of p.steps) for(const f of s.path) for(const q of f) grow(q,.2);
-  return {W,H,S:Math.min((W-20)/(b[2]-b[0]),(H-16)/(b[3]-b[1]),all?130:52),mid:[(b[0]+b[2])/2,(b[1]+b[3])/2]};
+  const wide=(W-20)/(b[2]-b[0]),high=(H-16)/(b[3]-b[1]);
+  return {W,H,S0x:wide,S0y:high,S:Math.min(wide,high,all?130:52),mid:[(b[0]+b[2])/2,(b[1]+b[3])/2]};
 }
 const pairPoint=(p,a,angle,where)=>add(where[a],unit(angle),.4+.1*(p.atoms[a].s.length-1)*Math.abs(Math.cos(angle)));
 const chargeReach=(p,a)=>(p.atoms[a].label?.46:.32)+.06*(p.atoms[a].s.length-1);
@@ -462,13 +501,60 @@ press('clear',wipe);press('check',check);press('again',restart);press('replay',r
 press('back',()=>go(P.chapter));press('up',()=>go(''));
 press('next',()=>go((after(P)||{id:P.chapter}).id));
 
+// ---- Multiple-choice problems ----
+let Q=null, part=0;
+// Draws still molecules, all at one scale, each in a box that just fits it.
+function stills(mols,W,H,most=34){
+  const views=mols.map(m=>view(m,W,H,false)),S=Math.min(most,...views.map(v=>v.S));
+  return {S,html:mols.map((m,i)=>{const w=Math.ceil((W-20)/views[i].S0x*S+20),h=Math.ceil((H-16)/views[i].S0y*S+16);
+    V={W:w,H:h,S,mid:views[i].mid};
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Structure ${i+1}">${molecules(m,m.start,null,0)}</svg>`})};
+}
+// The reaction above the choices: start, arrow with reagents, product. It turns upright if that is bigger.
+function scheme(q,W,H){
+  const mols=[...q.show,...(q.to&&q.to!=='?'?[q.to]:[])];
+  if(!mols.length) return {html:'',tall:false};
+  const flow=q.over?Math.max(74,Math.min(130,q.over.length*8+12)):0,room=W-flow-(q.over?20:0)-(q.to==='?'?80:0)-20*mols.length;
+  const wide=mols.reduce((t,m)=>{const v=view(m,W,H,false);return t+(W-20)/v.S0x},0);
+  let d=stills(mols,W,H,Math.min(34,room/wide)),tall=false;
+  if(q.over&&d.S<22&&H>140){const t=stills(mols,W,H);if(t.S>d.S*1.15){d=t;tall=true}}
+  const over=q.over?`<div class="flow">${q.over}</div>`:'';
+  return {tall,html:d.html.slice(0,q.show.length).join('')+over+(q.to==='?'?'<div class="unknown">?</div>':d.html.slice(q.show.length).join(''))};
+}
+function shuffled(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pose(){
+  const q=Q.parts[part],W=Math.min($('quiz').clientWidth-32,560),n=Q.parts.length;
+  $('count').textContent=n>1?`Question ${part+1} of ${n}`:KINDS[Q.kind];
+  $('ask').textContent=q.ask;
+  const f=scheme(q,W,170);$('scheme').innerHTML=f.html;$('scheme').className=f.tall?'scheme tall':'scheme';$('scheme').hidden=!f.html;
+  const list=q.fixed?q.choices:shuffled(q.choices),drawn=!!list[0].mol,box=$('choices');
+  const pics=drawn?stills(list.map(c=>c.mol),(W-10)/2-20,130).html:[];
+  box.className=drawn?'drawn':'';box.replaceChildren(...list.map((c,i)=>{
+    const b=document.createElement('button');
+    if(drawn) b.innerHTML=pics[i];else b.textContent=c.text;
+    b.addEventListener('click',()=>answer(b,c));return b}));
+  $('because').textContent='';$('onward').hidden=true;$('quiz').scrollTop=0;
+}
+function answer(b,c){
+  if(b.disabled) return;
+  b.disabled=true;
+  if(c.why){b.className='no';const w=document.createElement('small');w.textContent=c.why;b.append(w);return}
+  b.className='yes';for(const o of $('choices').children) o.disabled=true;
+  const last=part+1===Q.parts.length;if(last) remember(Q.id);
+  $('because').innerHTML='<b>Right.</b> ';$('because').append(Q.parts[part].because);
+  $('onward').textContent=!last?'Next question':after(Q)?'Next problem':'Back to chapter';$('onward').hidden=false;
+  $('quiz').scrollTop=1e6;
+}
+$('onward').addEventListener('click',()=>{if(part+1<Q.parts.length){part++;pose()}else go((after(Q)||{id:Q.chapter}).id)});
+$('leave').addEventListener('click',()=>go(Q.chapter));
+
 // ---- Pages ----
 let doneList=[];try{doneList=JSON.parse(localStorage.getItem('mechanisms-done'))||[]}catch{}
 function remember(id){if(!doneList.includes(id))doneList.push(id);try{localStorage.setItem('mechanisms-done',JSON.stringify(doneList))}catch{}}
-const inside=id=>PUZZLES.filter(p=>p.chapter===id), solvedIn=list=>list.filter(p=>doneList.includes(p.id)).length;
-const after=p=>{const list=inside(p.chapter);return list[list.indexOf(p)+1]};
 // The kinds of problem a chapter can hold, in the order they are shown. Kinds with no problems are left out.
 const KINDS={concept:'Concepts',reagent:'Pick the reagent',product:'Pick the product',mechanism:'Mechanisms',synthesis:'Synthesis'};
+const inside=id=>Object.keys(KINDS).flatMap(k=>PUZZLES.filter(p=>p.chapter===id&&p.kind===k)), solvedIn=list=>list.filter(p=>doneList.includes(p.id)).length;
+const after=p=>{const list=inside(p.chapter);return list[list.indexOf(p)+1]};
 function contents(){
   const row=(c,i)=>{const list=inside(c.id),n=solvedIn(list),words=!list.length?'Coming soon':n===list.length?'All solved':n?`${n} of ${list.length} solved`:list.length+(list.length>1?' problems':' problem');
     const text=`<i>${i+1}</i><b>${c.title}</b><u>${words}</u><small>${c.about}</small>`;
@@ -477,8 +563,12 @@ function contents(){
   $('score').textContent=`${solvedIn(PUZZLES)} of ${PUZZLES.length} problems solved`;
 }
 function chapter(c){
-  const card=p=>{V=view(p,300,150,false);
-    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p><p class="flask">${p.reagents}</p>${doneList.includes(p.id)?'<p><b>Solved</b></p>':''}</a>`};
+  const solved=p=>doneList.includes(p.id)?'<p><b>Solved</b></p>':'';
+  const card=p=>{
+    if(p.kind!=='mechanism'){const q=p.parts[0],f=p.kind==='concept'?'':scheme({...q,to:q.to==='?'?null:q.to},280,120).html;
+      return `<a href="#${p.id}" class="${f?'':'plain'}">${f?`<div class="scheme" aria-hidden="true">${f}</div>`:''}<h3>${p.title}</h3><p>${p.parts.length>1?p.parts.length+' questions':q.ask}</p>${solved(p)}</a>`}
+    V=view(p,300,150,false);
+    return `<a href="#${p.id}"><svg viewBox="0 0 300 150" aria-hidden="true">${molecules(p,p.start,null,0)}</svg><h3>${p.title}</h3><p>${p.task}</p><p class="flask">${p.reagents}</p>${solved(p)}</a>`};
   $('name').textContent=`${CHAPTERS.indexOf(c)+1}. ${c.title}`;$('about').textContent=c.about;
   $('list').innerHTML=Object.keys(KINDS).map(k=>{const list=inside(c.id).filter(p=>p.kind===k);
     return list.length?`<section><h2>${KINDS[k]}</h2>${list.map(card).join('')}</section>`:''}).join('');
@@ -487,9 +577,10 @@ function fit(){const r=svg.getBoundingClientRect();if(!r.width||!r.height)return
   svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);svg.dataset.view=[V.S,...V.mid];render()}
 function show(){
   const id=location.hash.slice(1),p=PUZZLES.find(q=>q.id===id),c=!p&&CHAPTERS.find(q=>q.id===id&&inside(id).length);run++;
-  $('home').hidden=!!(p||c);$('chapter').hidden=!c;$('puzzle').hidden=!p;
+  $('home').hidden=!!(p||c);$('chapter').hidden=!c;$('puzzle').hidden=p?.kind!=='mechanism';$('quiz').hidden=!p||p.kind==='mechanism';
   if(c){chapter(c);$('chapter').scrollTop=0;return}
   if(!p){contents();return}
+  if(p.kind!=='mechanism'){Q=p;part=0;$('topic').textContent=p.title;$('leave').textContent='‹ '+CHAPTERS.find(q=>q.id===p.chapter).title;pose();return}
   P=p;$('title').textContent=p.title;$('task').textContent=p.task;$('flask').textContent='Reagents: '+p.reagents;svg.setAttribute('aria-label',p.title+': '+p.task);
   $('back').textContent='‹ '+CHAPTERS.find(q=>q.id===p.chapter).title;
   $('next').textContent=after(p)?'Next problem':'Back to chapter';
